@@ -737,17 +737,25 @@
         <span class="settings-label">1. 傷害數字顯示量</span>
         <button class="settings-opt-btn" id="cfg-dmg-btn" onclick="cycleSetting('dmgNumMode')">全部</button>
       </div>
-      <div class="settings-row">
+      div class="settings-row">
         <span class="settings-label">2. 音效音量</span>
         <button class="settings-opt-btn" id="cfg-vol-btn" onclick="cycleSetting('audioVolume')">100%</button>
       </div>
       <div class="settings-row">
-        <span class="settings-label">3. 彈窗提示設定</span>
+        <span class="settings-label">3. 音效播放設定</span>
+        <button class="settings-opt-btn" id="cfg-sound-cat-btn" onclick="cycleSetting('soundCategoryMode')">全部</button>
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">4. 彈窗提示設定</span>
         <button class="settings-opt-btn" id="cfg-toast-btn" onclick="cycleSetting('toastMode')">全部</button>
       </div>
       <div class="settings-row">
-        <span class="settings-label">4. 特效顯示設定</span>
+        <span class="settings-label">5. 特效顯示設定</span>
         <button class="settings-opt-btn" id="cfg-vfx-btn" onclick="cycleSetting('vfxMode')">全部</button>
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">6. 敵人血條顯示設定</span>
+        <button class="settings-opt-btn" id="cfg-hpbar-btn" onclick="cycleSetting('enemyHpBarMode')">全部</button>
       </div>
       
       <div style="border-top:1px dashed var(--border-color); margin-top:10px; padding-top:10px; display:flex; flex-direction:column; gap:8px;">
@@ -1365,10 +1373,12 @@ window.updateAuthUI = updateAuthUI;
     let playerName = "訪客";
 
     let gameSettings = {
-      dmgNumMode: 0,   
-      audioVolume: 1.0, 
-      toastMode: 0,    
-      vfxMode: 0       
+      dmgNumMode: 0,
+      audioVolume: 1.0,
+      soundCategoryMode: 0, // 0:全部, 1:防禦塔, 2:敵人, 3:主動技能, 4:其餘按鍵
+      toastMode: 0,
+      vfxMode: 0,
+      enemyHpBarMode: 0 // 0:全部, 1:只顯示精英(含Boss), 2:只顯示Boss, 3:不顯示
     };
 
     let seenEnemyTypes = new Set(), unlockedCodexEnemies = new Set(), newCodexAlerts = new Set();
@@ -1448,8 +1458,18 @@ window.updateAuthUI = updateAuthUI;
 
     function getMasterVolume() { return gameSettings.audioVolume !== undefined ? gameSettings.audioVolume : 1.0; }
 
+    function isSoundCategoryAllowed(category) {
+      let mode = gameSettings.soundCategoryMode || 0;
+      if (mode === 0) return true;
+      if (mode === 1) return category === 'tower';
+      if (mode === 2) return category === 'enemy';
+      if (mode === 3) return category === 'skill';
+      if (mode === 4) return category === 'other';
+      return true;
+    }
+
     function startHumSound(freq = 120, gainVal = 0.04) {
-      let vol = getMasterVolume();
+      let vol = isSoundCategoryAllowed('tower') ? getMasterVolume() : 0;
       if (vol <= 0) { stopHumSound(); return; }
       try {
         if (!audioCtx) audioCtx = new AudioCtx();
@@ -1474,7 +1494,7 @@ window.updateAuthUI = updateAuthUI;
     }
 
     function startBlizzardSound() {
-      let vol = getMasterVolume();
+      let vol = isSoundCategoryAllowed('skill') ? getMasterVolume() : 0;
       if (vol <= 0) { stopBlizzardSound(); return; }
       try {
         if (!audioCtx) audioCtx = new AudioCtx();
@@ -1507,7 +1527,7 @@ window.updateAuthUI = updateAuthUI;
     let fireLoopNode = null, fireLoopGain = null;
 
     function updateFireballLoopSound() {
-      let vol = getMasterVolume();
+      let vol = isSoundCategoryAllowed('enemy') ? getMasterVolume() : 0;
       if (vol <= 0 || mageFireballs.length === 0 || isPaused) {
         if (fireLoopNode) {
           try { fireLoopNode.stop(); fireLoopNode.disconnect(); } catch(e) {}
@@ -1547,8 +1567,21 @@ window.updateAuthUI = updateAuthUI;
     }
 
     function playSound(type) {
+      const soundCategoryMap = {
+        shoot: 'tower', bowShoot: 'tower', hit: 'tower', zap: 'tower',
+        hammerImpact: 'tower', gearRotate: 'tower', infernoPromote: 'tower',
+        repairHammer: 'tower', overchargeReady: 'tower',
+        teleport: 'enemy', resurrect: 'enemy', fireballExplode: 'enemy',
+        portalAscend: 'enemy', portalDescend: 'enemy',
+        light_shield_cast: 'enemy', thunder_strike: 'enemy',
+        skill: 'skill', meteorSwoosh: 'skill', meteorExplode: 'skill',
+        markLock: 'skill', markExplode: 'skill',
+        overdrive: 'other'
+      };
+      let category = soundCategoryMap[type] || 'other';
+      if (!isSoundCategoryAllowed(category)) return;
       let vol = getMasterVolume();
-      if (vol <= 0) return;
+      if (vol <= 0) return
       try {
         if (!audioCtx) audioCtx = new AudioCtx();
         if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -1630,7 +1663,7 @@ window.updateAuthUI = updateAuthUI;
     let lightShieldAmbience = null;
 
     function updateLightShieldAmbience(hasActiveShield) {
-      let vol = getMasterVolume();
+      let vol = isSoundCategoryAllowed('enemy') ? getMasterVolume() : 0;
       if (vol <= 0 || !hasActiveShield || !waveInProgress || isPaused) {
         if (lightShieldAmbience) stopLightShieldAmbience();
         return;
@@ -1698,7 +1731,7 @@ window.updateAuthUI = updateAuthUI;
 
     let thunderChargeAmbience = null;
     function updateThunderChargeSound(isCharging) {
-      let vol = getMasterVolume();
+      let vol = isSoundCategoryAllowed('enemy') ? getMasterVolume() : 0;
       if (vol <= 0 || !isCharging || !waveInProgress || isPaused) {
         if (thunderChargeAmbience) {
           try { thunderChargeAmbience.osc.stop(); thunderChargeAmbience.osc.disconnect(); } catch(e) {}
@@ -1965,8 +1998,13 @@ function handleEditNameClick() {
         let vols = [1.0, 0.75, 0.50, 0.25, 0.0];
         let idx = vols.indexOf(gameSettings.audioVolume);
         gameSettings.audioVolume = vols[(idx + 1) % vols.length];
+      } else if (key === 'soundCategoryMode') {
+        gameSettings.soundCategoryMode = ((gameSettings.soundCategoryMode || 0) + 1) % 5;
       } else if (key === 'toastMode') gameSettings.toastMode = (gameSettings.toastMode + 1) % 5;
       else if (key === 'vfxMode') gameSettings.vfxMode = (gameSettings.vfxMode + 1) % 4;
+      else if (key === 'enemyHpBarMode') {
+        gameSettings.enemyHpBarMode = ((gameSettings.enemyHpBarMode || 0) + 1) % 4;
+      }
       
       if (window.currentUser && typeof window.saveGameToCloud === 'function') {
         window.saveGameToCloud(window.currentUser);
@@ -1977,16 +2015,22 @@ function handleEditNameClick() {
     function updateSettingsUI() {
       const dmgBtn = document.getElementById('cfg-dmg-btn');
       const volBtn = document.getElementById('cfg-vol-btn');
+      const soundCatBtn = document.getElementById('cfg-sound-cat-btn');
       const toastBtn = document.getElementById('cfg-toast-btn');
       const vfxBtn = document.getElementById('cfg-vfx-btn');
+      const hpBarBtn = document.getElementById('cfg-hpbar-btn');
       const dmgLabels = ['全部', '高', '中', '低', '不顯示'];
+      const soundCatLabels = ['全部', '只播放防禦塔音效', '只播放敵人音效', '只播放主動技能音效', '只播放其餘按鍵音效'];
       const toastLabels = ['全部', '只顯示資源提示', '只顯示敵人提示', '只顯示防禦塔與技能提示', '不顯示'];
       const vfxLabels = ['全部', '只顯示攻擊特效', '只顯示狀態特效', '不顯示'];
+      const hpBarLabels = ['全部', '只顯示精英敵人血條（含Boss）', '只顯示Boss血條', '不顯示'];
 
       if (dmgBtn) dmgBtn.innerText = dmgLabels[gameSettings.dmgNumMode];
       if (volBtn) volBtn.innerText = gameSettings.audioVolume === 0 ? '關閉' : `${Math.round(gameSettings.audioVolume * 100)}%`;
+      if (soundCatBtn) soundCatBtn.innerText = soundCatLabels[gameSettings.soundCategoryMode || 0];
       if (toastBtn) toastBtn.innerText = toastLabels[gameSettings.toastMode];
       if (vfxBtn) vfxBtn.innerText = vfxLabels[gameSettings.vfxMode];
+      if (hpBarBtn) hpBarBtn.innerText = hpBarLabels[gameSettings.enemyHpBarMode || 0];
       if (typeof updateAuthUI === 'function') updateAuthUI();
     }
 
@@ -2705,7 +2749,6 @@ function handleEditNameClick() {
         if (selectedTower === tower) openTowerOverlay();
       }
     }
-
     function distToSegment(p, v, w) {
       let l2 = (v.x - w.x)**2 + (v.y - w.y)**2;
       if (l2 === 0) return Math.hypot(p.x - v.x, p.y - v.y);
@@ -2990,15 +3033,17 @@ function handleEditNameClick() {
       currentWave++; window.currentWave = currentWave; updateUI(); updateSkillUI();
       waveSpawnQueue = []; deadEnemyGraveyard = []; waveStarEnemyKills = 0; waveTookDamage = false;
       
-      let count = Math.floor(8 + currentWave * 1.5 + Math.pow(currentWave, 1.1) * 0.2);
+      let count = currentWave <= 100
+        ? Math.floor(8 + currentWave * 1.5 + Math.pow(currentWave, 1.1) * 0.2)
+        : Math.floor(8 + 100 * 1.5 + Math.pow(100, 1.1) * 0.2 + (currentWave - 100) * 0.65);
       spawnInterval = Math.max(0.2, Math.min(1.0, 55 / count));
       
-      let priestNum = currentWave >= 21 ? Math.min(10, Math.floor((currentWave - 21) / 5) + 1) : 0;
-      let monkNum = currentWave >= 31 ? Math.min(10, Math.floor((currentWave - 31) / 5) + 1) : 0;
-      let warlockNum = currentWave >= 51 ? Math.min(10, Math.floor((currentWave - 51) / 5) + 1) : 0;
+      let priestNum = currentWave >= 21 ? Math.min(15, Math.floor((currentWave - 21) / 5) + 1) : 0;
+      let monkNum = currentWave >= 31 ? Math.min(15, Math.floor((currentWave - 31) / 5) + 1) : 0;
+      let warlockNum = currentWave >= 51 ? Math.min(12, Math.floor((currentWave - 51) / 5) + 1) : 0;
       let generalNum = currentWave >= 66 ? Math.min(8, Math.floor((currentWave - 66) / 5) + 1) : 0;
-      let mageNum = currentWave >= 76 ? Math.min(5, Math.floor((currentWave - 76) / 5) + 1) : 0;
-      let archmageNum = currentWave >= 86 ? Math.min(3, Math.floor((currentWave - 86) / 5) + 1) : 0;
+      let mageNum = currentWave >= 76 ? Math.min(6, Math.floor((currentWave - 76) / 5) + 1) : 0;
+      let archmageNum = currentWave >= 86 ? Math.min(6, Math.floor((currentWave - 86) / 5) + 1) : 0;
       let sageNum = currentWave >= 91 ? Math.min(2, Math.floor((currentWave - 91) / 5) + 1) : 0;
       let thunderLordNum = currentWave >= 101 ? Math.min(4, Math.floor((currentWave - 101) / 5) + 1) : 0;
 
@@ -3071,21 +3116,27 @@ function handleEditNameClick() {
 
         if (baseCategory === 'normal') {
           enemySpawnCounters.soldier++;
-          if (currentWave >= 61 && (enemySpawnCounters.soldier % 10 < 7)) {
+          if (currentWave >= 101) {
+            finalType = (enemySpawnCounters.soldier % 10 < 6) ? 'soldier1' : 'soldier2';
+          } else if (currentWave >= 61 && (enemySpawnCounters.soldier % 10 < 7)) {
             finalType = 'soldier2';
           } else if (currentWave >= 36 && (enemySpawnCounters.soldier % 2 === 0)) {
             finalType = 'soldier1';
           }
         } else if (baseCategory === 'scout') {
           enemySpawnCounters.scout++;
-          if (currentWave >= 71 && (enemySpawnCounters.scout % 10 < 7)) {
+          if (currentWave >= 101) {
+            finalType = (enemySpawnCounters.scout % 10 < 6) ? 'scout1' : 'scout2';
+          } else if (currentWave >= 71 && (enemySpawnCounters.scout % 10 < 7)) {
             finalType = 'scout2';
           } else if (currentWave >= 41 && (enemySpawnCounters.scout % 2 === 0)) {
             finalType = 'scout1';
           }
         } else if (baseCategory === 'heavy') {
           enemySpawnCounters.heavy++;
-          if (currentWave >= 81 && (enemySpawnCounters.heavy % 10 < 7)) {
+          if (currentWave >= 101) {
+            finalType = (enemySpawnCounters.heavy % 10 < 6) ? 'heavy1' : 'heavy2';
+          } else if (currentWave >= 81 && (enemySpawnCounters.heavy % 10 < 7)) {
             finalType = 'heavy2';
           } else if (currentWave >= 46 && (enemySpawnCounters.heavy % 2 === 0)) {
             finalType = 'heavy1';
@@ -3417,7 +3468,6 @@ function handleEditNameClick() {
         cCtx.strokeStyle = '#ffd700'; cCtx.lineWidth = 1.5; cCtx.beginPath(); cCtx.arc(cx, cy, size + 2, 0, Math.PI * 2); cCtx.stroke();
       } else if (enemyType === 'soldier2') {
         cCtx.strokeStyle = '#e5e4e2'; cCtx.lineWidth = 2.5; cCtx.beginPath(); cCtx.arc(cx, cy, size + 3, 0, Math.PI * 2); cCtx.stroke();
-        cCtx.fillStyle = '#ffffff'; cCtx.font = 'bold 10px sans-serif'; cCtx.fillText('★', cx - 4, cy + 3);
       } else if (enemyType === 'scout1') {
         cCtx.strokeStyle = '#00ffff'; cCtx.lineWidth = 1.5; cCtx.beginPath(); cCtx.arc(cx - 2, cy - 2, size + 1, 0, Math.PI * 2); cCtx.stroke();
       } else if (enemyType === 'scout2') {
@@ -5187,8 +5237,15 @@ function handleEditNameClick() {
           ctx.restore();
         }
 
-        ctx.fillStyle = '#000'; ctx.fillRect(e.x - size, e.y - size - 8, size * 2, 4);
-        ctx.fillStyle = '#50fa7b'; ctx.fillRect(e.x - size, e.y - size - 8, size * 2 * (e.hp / e.maxHp), 4);
+        let hpBarMode = gameSettings.enemyHpBarMode || 0;
+        let isEliteOrBoss = !!(e.isStar || e.isTwoStar || e.isThreeStar || isBossType(e.type));
+        let showHpBar = (hpBarMode === 0) ||
+                        (hpBarMode === 1 && isEliteOrBoss) ||
+                        (hpBarMode === 2 && isBossType(e.type));
+        if (showHpBar) {
+          ctx.fillStyle = '#000'; ctx.fillRect(e.x - size, e.y - size - 8, size * 2, 4);
+          ctx.fillStyle = '#50fa7b'; ctx.fillRect(e.x - size, e.y - size - 8, size * 2 * (e.hp / e.maxHp), 4);
+        }
 
         // 聖輝光盾免疫狀態：白金色連續變換覆蓋層（週期 0.5s，波形類似 y = |cos(x)|）
         if (e.lightShieldImmune) {
