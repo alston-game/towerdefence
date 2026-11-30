@@ -2023,7 +2023,7 @@ function handleEditNameClick() {
       const soundCatLabels = ['全部', '只播放防禦塔音效', '只播放敵人音效', '只播放主動技能音效', '只播放其餘按鍵音效'];
       const toastLabels = ['全部', '只顯示資源提示', '只顯示敵人提示', '只顯示防禦塔與技能提示', '不顯示'];
       const vfxLabels = ['全部', '只顯示攻擊特效', '只顯示狀態特效', '不顯示'];
-      const hpBarLabels = ['全部', '只顯示精英敵人血條（含Boss）', '只顯示Boss血條', '不顯示'];
+      const hpBarLabels = ['全部', '只顯示精英敵人血條', '只顯示Boss血條', '不顯示'];
 
       if (dmgBtn) dmgBtn.innerText = dmgLabels[gameSettings.dmgNumMode];
       if (volBtn) volBtn.innerText = gameSettings.audioVolume === 0 ? '關閉' : `${Math.round(gameSettings.audioVolume * 100)}%`;
