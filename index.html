@@ -775,6 +775,10 @@
         <button class="checkpoint-select-btn" onclick="openCheckpointPanelFromSettings()">
           📜 跳回存檔點
         </button>
+
+        <button class="checkpoint-select-btn" onclick="openGameGuideModal()" style="color:var(--primary);">
+          📘 遊戲指南
+        </button>
       </div>
 
       <div style="border-top:1px dashed var(--border-color); margin-top:10px; padding-top:10px; display:flex; flex-direction:column; gap:8px;">
@@ -848,6 +852,31 @@
       <p style="font-size:12px; color:#a0a0a0;">請選擇要載入的歷史存檔點或選擇從頭開始：</p>
       <div class="checkpoint-grid" id="checkpoint-grid-list"></div>
       <button class="btn" onclick="closeCheckpointPanel()" style="margin-top:15px; width:100%;">關閉 [Esc]</button>
+    </div>
+  </div>
+
+  <!-- 遊戲指南主選單 Modal -->
+  <div class="modal" id="game-guide-modal" style="z-index: 415;">
+    <div class="modal-content" style="width:420px;">
+      <h3 style="color:var(--primary); margin-bottom:12px; border-bottom:1px solid var(--border-color); padding-bottom:6px;">📘 遊戲指南</h3>
+      <p style="font-size:12px; color:#aaa; margin-bottom:10px;">點擊下方項目查看詳細機制與資源獲取說明：</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('core')" style="text-align:left; color:var(--cyan);">1. ⚔️ 遊戲核心玩法</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('gold')" style="text-align:left; color:var(--yellow);">2. 💰 金幣</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('crystal')" style="text-align:left; color:#8be9fd;">3. 💎 如何獲取鑽石</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('particle')" style="text-align:left; color:#ffd700;">4. 🌟 如何獲取星核微粒</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('voidShard')" style="text-align:left; color:#e0aaff;">5. 🔮 如何獲取虛空原晶</button>
+      </div>
+      <button class="btn" onclick="switchModal('game-guide-modal', 'settings-modal')" style="margin-top:15px; width:100%;">關閉 [Esc]</button>
+    </div>
+  </div>
+
+  <!-- 遊戲指南單項詳情 Modal -->
+  <div class="modal" id="guide-detail-modal" style="z-index: 425;">
+    <div class="modal-content" style="width:460px;">
+      <h3 id="guide-detail-title" style="color:var(--primary); margin-bottom:12px; border-bottom:1px solid var(--border-color); padding-bottom:6px;"></h3>
+      <div id="guide-detail-body" style="font-size:13px; color:#f8f8f2; line-height:1.65; background:var(--card-bg); padding:12px 14px; border-radius:6px; border:1px solid var(--border-color);"></div>
+      <button class="btn" onclick="switchModal('guide-detail-modal', 'game-guide-modal')" style="margin-top:15px; width:100%;">返回遊戲指南 [Esc]</button>
     </div>
   </div>
 
@@ -1991,6 +2020,89 @@ function handleEditNameClick() {
     function openTechModal() { pauseGameIfRunning(); updateTechUI(); document.getElementById('tech-modal').style.display = 'flex'; }
     function openCodexModalWithPause() { pauseGameIfRunning(); openCodexModal(); }
     function openCheckpointPanelFromSettings() { document.getElementById('settings-modal').style.display = 'none'; openCheckpointPanel(); }
+    const GAME_GUIDE_CONTENT = {
+      core: {
+        title: '⚔️ 遊戲核心玩法',
+        html: `<p style="line-height:1.7;">在戰場路徑旁部署並升級多樣化的防禦塔，搭配主動技能抵禦一波波進攻的敵軍，守護右側主城不失守。透過戰鬥累積資源強化「全局科技」與「深淵矩陣」，讓防禦塔突破上限晉升，挑戰更高波次的強大首領！</p>`
+      },
+      gold: {
+        title: '💰 金幣系統說明',
+        html: `
+          <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">問題一：如何獲取金幣？</div>
+          <ul style="padding-left:18px; margin-bottom:12px;">
+            <li><b>開局初始金幣：</b>每場新遊戲開始時固定擁有 <b>300 金幣</b>。</li>
+            <li><b>擊殺敵人掉落：</b>消滅場上敵軍獲得基礎金幣（隨波次提升，菁英怪與 BOSS 掉落更豐厚）。</li>
+            <li><b>建造「點金之塔」：</b>戰鬥期間每 4 秒自動生產金幣（基礎 15 金幣/次，升級專屬天賦每次 +10 金幣）。</li>
+            <li><b>出售防禦塔：</b>回收場上防禦塔可返還 60% 建造成本與部分升級費用。</li>
+            <li><b>提升獲取量方法：</b>升級全局科技「富豪家業」（每級擊殺金幣 +12%）、啟動深淵矩陣「擊殺金幣加成」與「點金之塔產金量 +100%」節點，或施放「戰鼓激勵」加速點金塔產金。</li>
+          </ul>
+          <div style="color:var(--cyan); font-weight:bold; margin-bottom:4px;">問題二：金幣有什麼用？</div>
+          <ul style="padding-left:18px;">
+            <li><b>建造防禦塔：</b>於戰場空地部署各類功能防禦塔（上限 15 座，可透過深淵矩陣擴充）。</li>
+            <li><b>局內強化升級：</b>點擊場上防禦塔提升「攻擊、射程、攻速」及各塔「專屬天賦」等級。</li>
+          </ul>`
+      },
+      crystal: {
+        title: '💎 鑽石系統說明',
+        html: `
+          <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">問題一：如何獲取鑽石？</div>
+          <ul style="padding-left:18px; margin-bottom:12px;">
+            <li><b>開局初始鑽石：</b>新遊戲初始為 <b>0 鑽石</b>。</li>
+            <li><b>波次通關獎勵：</b>每通關 1 波固定獲得基礎鑽石（3 + 波次÷5），擊殺波次內的星級敵人可額外增加通關鑽石（1星 +1、2星 +2、3星 +3）。</li>
+            <li><b>擊殺 BOSS 掉落：</b>每 5 波擊殺首領可額外獲得大量鑽石（5 + (波次-5)÷5 × 2）。</li>
+            <li><b>解鎖敵人圖鑑：</b>初次遭遇並通關解鎖新敵人後，至「📖 敵人圖鑑」點擊新敵人可領取 <b>10 鑽石</b>。</li>
+            <li><b>達成玩家成就：</b>至「設定 $\\rightarrow$ 🎖️ 玩家成就」點擊已達成的成就可領取 <b>5～10 鑽石</b>。</li>
+            <li><b>提升獲取量方法：</b>啟動深淵矩陣中的「鑽石獲取 +5% / +10%」節點可提高波次通關鑽石結算量。</li>
+          </ul>
+          <div style="color:var(--cyan); font-weight:bold; margin-bottom:4px;">問題二：鑽石有什麼用？</div>
+          <ul style="padding-left:18px;">
+            <li><b>升級全局科技：</b>在「💎 全局科技」永久強化擊殺金幣、防禦塔基礎攻擊、主城血量上限與波次修復。</li>
+            <li><b>強化主動技能：</b>升級六大主動技能的「數值效果」與「冷卻時間 (-CD)」。</li>
+          </ul>`
+      },
+      particle: {
+        title: '🌟 星核微粒系統說明',
+        html: `
+          <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">問題一：如何獲取星核微粒？</div>
+          <ul style="padding-left:18px; margin-bottom:12px;">
+            <li><b>開局初始數量：</b>新遊戲初始為 <b>0 星核微粒</b>。</li>
+            <li><b>防禦塔晉升產出：</b>當單座防禦塔累積傷害（或點金塔累積產金）達到門檻後會自動「✨ 晉升」；每次波次通關結算時，場上每有 1 座已晉升的防禦塔即產出 <b>1 個星核微粒</b>。</li>
+            <li><b>提升獲取量方法：</b>盡量讓場上多座防禦塔達成晉升條件，並啟動深淵矩陣中的「星核微粒獲取 +15% / +20%」節點。</li>
+          </ul>
+          <div style="color:var(--cyan); font-weight:bold; margin-bottom:4px;">問題二：星核微粒有什麼用？</div>
+          <ul style="padding-left:18px;">
+            <li><b>發動「⚡ 超能過載」：</b>戰鬥中消耗 25 個星核微粒（可透過深淵矩陣降低花費），使場上所有已晉升防禦塔全等級暫時 <b>+3</b> 並解除雷霆癱瘓。</li>
+            <li><b>啟動深淵矩陣：</b>解鎖「🌌 深淵矩陣」六角節點時，需搭配消耗對應數量的星核微粒。</li>
+          </ul>`
+      },
+      voidShard: {
+        title: '🔮 虛空原晶系統說明',
+        html: `
+          <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">問題一：如何獲取虛空原晶？</div>
+          <ul style="padding-left:18px; margin-bottom:12px;">
+            <li><b>開局初始數量：</b>新遊戲初始為 <b>0 虛空原晶</b>（點擊頂部「🌟 星核微粒」右側箭頭可展開查看持有量）。</li>
+            <li><b>全局科技滿級里程碑：</b>任意一項「💎 全局科技」升級達到 <b>Lv.50</b> 或 <b>Lv.100</b> 時，立即獲得 <b>10 個虛空原晶</b>。</li>
+            <li><b>擊殺深淵 BOSS：</b>第 105 波起每 5 波登場的「🌌 深淵 BOSS」被擊殺時，依波次掉落虛空原晶。</li>
+            <li><b>提升獲取量方法：</b>啟動深淵矩陣第四層的「虛空原晶獲取量 +1」節點，可提高每次獲得的虛空原晶數量。</li>
+          </ul>
+          <div style="color:var(--cyan); font-weight:bold; margin-bottom:4px;">問題二：虛空原晶有什麼用？</div>
+          <ul style="padding-left:18px;">
+            <li><b>點亮「🌌 深淵矩陣」：</b>用於啟動深淵矩陣中的六角星盤節點，獲得防禦塔上限擴充、全局科技等級上限解放、減免癱瘓時間等高階永久增益。</li>
+          </ul>`
+      }
+    };
+
+    function openGameGuideModal() {
+      switchModal('settings-modal', 'game-guide-modal');
+    }
+
+    function openGuideDetail(topicKey) {
+      const data = GAME_GUIDE_CONTENT[topicKey];
+      if (!data) return;
+      document.getElementById('guide-detail-title').innerText = data.title;
+      document.getElementById('guide-detail-body').innerHTML = data.html;
+      switchModal('game-guide-modal', 'guide-detail-modal');
+    }
 
     function cycleSetting(key) {
       if (key === 'dmgNumMode') gameSettings.dmgNumMode = (gameSettings.dmgNumMode + 1) % 5;
@@ -5755,7 +5867,9 @@ function handleEditNameClick() {
         'codex-modal',
         'gameover-modal',
         'abyss-matrix-modal',
-        'active-buffs-modal'
+        'active-buffs-modal',
+        'game-guide-modal',
+        'guide-detail-modal'
       ];
       return modalIds.some(id => isModalOpen(id));
     }
@@ -5903,6 +6017,18 @@ function handleEditNameClick() {
         if (isModalOpen('abyss-matrix-modal')) {
           e.preventDefault();
           closeAbyssMatrixModal();
+          return;
+        }
+        // （11）遊戲指南單項詳情 -> 返回「遊戲指南主選單」
+        if (isModalOpen('guide-detail-modal')) {
+          e.preventDefault();
+          switchModal('guide-detail-modal', 'game-guide-modal');
+          return;
+        }
+        // （12）遊戲指南主選單 -> 返回「設定」
+        if (isModalOpen('game-guide-modal')) {
+          e.preventDefault();
+          switchModal('game-guide-modal', 'settings-modal');
           return;
         }
       }
