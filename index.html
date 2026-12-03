@@ -716,7 +716,7 @@
         <button class="btn btn-primary" id="email-signin-submit-btn" style="flex:1;">登入帳號</button>
         <button class="btn" id="email-signup-submit-btn" style="flex:1; background:var(--purple); color:#000;">註冊新帳號</button>
       </div>
-      <button class="btn" onclick="switchModal('email-auth-modal', 'welcome-auth-modal')" style="width:100%;">返回上一頁</button>
+      <button class="btn" onclick="returnFromEmailAuthModal()" style="width:100%;">返回上一頁</button>
     </div>
   </div>
   
@@ -799,6 +799,7 @@
 
       <div style="border-top:1px dashed var(--border-color); margin-top:10px; padding-top:10px; display:flex; flex-direction:column; gap:8px;">
         <div id="settings-user-info" style="font-size:12px; color:#aaa; margin-bottom:4px;"></div>
+        <button class="btn" id="settings-email-login-btn" style="width:100%; background:var(--cyan); color:#12131C;">✉️ 使用 Gmail 信箱登入 / 註冊</button>
         <button class="btn btn-primary" id="settings-login-btn" style="width:100%;">🔑 登入 Google 帳號</button>
         <button class="btn btn-danger" id="settings-logout-btn" onclick="promptLogoutConfirm()" style="width:100%; display:none;">🚪 登出帳號</button>
         <button class="btn" id="settings-clear-btn" onclick="promptClearAccountConfirm()" style="width:100%; display:none; background:#aa0000; color:#fff; border:none;">🔥 清除帳號進度</button>
@@ -1189,9 +1190,14 @@ onAuthStateChanged(auth, async (user) => {
       if (typeof window.resetToDefaultNewGame === 'function') window.resetToDefaultNewGame();
     });
 
-    // 開啟信箱登入彈窗
+    // 從歡迎畫面開啟信箱登入彈窗
     document.getElementById('welcome-email-login-btn').addEventListener('click', () => {
-      switchModal('welcome-auth-modal', 'email-auth-modal');
+      openEmailAuthModal('welcome-auth-modal');
+    });
+
+    // 從遊戲設定開啟信箱登入彈窗
+    document.getElementById('settings-email-login-btn').addEventListener('click', () => {
+      openEmailAuthModal('settings-modal');
     });
 
     // 信箱登入
@@ -1225,11 +1231,11 @@ onAuthStateChanged(auth, async (user) => {
 
     function updateAuthUI() {
       const infoDiv = document.getElementById('settings-user-info');
+      const emailLoginBtn = document.getElementById('settings-email-login-btn');
       const loginBtn = document.getElementById('settings-login-btn');
       const logoutBtn = document.getElementById('settings-logout-btn');
       const clearBtn = document.getElementById('settings-clear-btn');
       const avatarImg = document.getElementById('user-avatar-img');
-
       // 鉛筆修改名稱按鈕 HTML
       const editNameBtnHtml = `<button onclick="handleEditNameClick()" title="修改玩家暱稱" style="background:none; border:none; cursor:pointer; font-size:14px; margin-left:6px; vertical-align:middle; filter:drop-shadow(0 0 2px #000);">✏️</button>`;
 
@@ -1237,12 +1243,12 @@ onAuthStateChanged(auth, async (user) => {
         if (infoDiv) {
           infoDiv.innerHTML = `已登入：<b>${window.playerName || window.currentUser.displayName || "玩家"}</b> (${window.currentUser.email})`;
         }
+        if (emailLoginBtn) emailLoginBtn.style.display = 'none';
         if (loginBtn) loginBtn.style.display = 'none';
         if (logoutBtn) logoutBtn.style.display = 'block';
         if (clearBtn) clearBtn.style.display = 'block';
-    
-        // 關鍵修復：取得 Google 帳號頭像 URL 並顯示
-       if (avatarImg && window.currentUser.photoURL) {
+
+        if (avatarImg && window.currentUser.photoURL) {
           avatarImg.src = window.currentUser.photoURL || 'https://lh3.googleusercontent.com/a/default-user';
           avatarImg.style.display = 'block';
         }
@@ -1250,14 +1256,16 @@ onAuthStateChanged(auth, async (user) => {
         if (infoDiv) {
           infoDiv.innerHTML = `目前身份：<b>${window.playerName || "訪客"}</b> (未登入狀態，不存檔)`;
         }
+        if (emailLoginBtn) emailLoginBtn.style.display = 'block';
         if (loginBtn) loginBtn.style.display = 'block';
         if (logoutBtn) logoutBtn.style.display = 'none';
-       vif (clearBtn) clearBtn.style.display = 'none';
+        if (clearBtn) clearBtn.style.display = 'none';
         if (avatarImg) avatarImg.style.display = 'none';
       }
     }
     window.updateAuthUI = updateAuthUI;
   </script>
+  
   <!-- 遊戲核心 JavaScript 控制邏輯與機制 -->
   <script>
     let canvas, ctx;
@@ -2047,6 +2055,25 @@ function handleEditNameClick() {
       }
     }
     window.switchModal = switchModal;
+
+    // 方案 B：記錄開啟 Gmail 信箱視窗前的來源視窗 ID
+    let emailAuthReturnModalId = 'welcome-auth-modal';
+    /**
+     * 開啟 Gmail 信箱登入/註冊視窗，並記住來源視窗
+     * @param {string} sourceModalId - 'welcome-auth-modal' 或 'settings-modal'
+     */
+    function openEmailAuthModal(sourceModalId = 'welcome-auth-modal') {
+      emailAuthReturnModalId = sourceModalId;
+      switchModal(sourceModalId, 'email-auth-modal');
+    }
+    /**
+     * 從 Gmail 信箱登入/註冊視窗返回正確的來源視窗
+     */
+    function returnFromEmailAuthModal() {
+      switchModal('email-auth-modal', emailAuthReturnModalId || 'welcome-auth-modal');
+    }
+    window.openEmailAuthModal = openEmailAuthModal;
+    window.returnFromEmailAuthModal = returnFromEmailAuthModal;
     
     function openSettingsModal() {
       pauseGameIfRunning();
@@ -5906,6 +5933,7 @@ function handleEditNameClick() {
     function isAnyModalOpen() {
       const modalIds = [
         'welcome-auth-modal',
+        'email-auth-modal',
         'name-setting-modal',
         'confirm-action-modal',
         'wave-jump-confirm-modal',
@@ -6006,6 +6034,12 @@ function handleEditNameClick() {
       // 2. Esc 鍵：階層式自動返回上一層彈窗（由最上層往下判斷）
       // ==========================================
       if (e.key === 'Escape') {
+        // (0) Gmail 信箱登入/註冊視窗 -> 返回原來源視窗 (welcome-auth-modal 或 settings-modal)
+        if (isModalOpen('email-auth-modal')) {
+          e.preventDefault();
+          returnFromEmailAuthModal();
+          return;
+        }
         // (1) 排行榜內「玩家個人成就詳情」 -> 返回「玩家排行榜」
         if (isModalOpen('player-achievements-modal')) {
           e.preventDefault();
