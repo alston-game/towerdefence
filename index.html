@@ -2105,7 +2105,7 @@ function handleEditNameClick() {
     }
 
     function cycleSetting(key) {
-      if (key === 'dmgNumMode') gameSettings.dmgNumMode = (gameSettings.dmgNumMode + 1) % 5;
+      if (key === 'dmgNumMode') gameSettings.dmgNumMode = (gameSettings.dmgNumMode + 1) % 6; // 改為 % 6
       else if (key === 'audioVolume') {
         let vols = [1.0, 0.75, 0.50, 0.25, 0.0];
         let idx = vols.indexOf(gameSettings.audioVolume);
@@ -2131,7 +2131,8 @@ function handleEditNameClick() {
       const toastBtn = document.getElementById('cfg-toast-btn');
       const vfxBtn = document.getElementById('cfg-vfx-btn');
       const hpBarBtn = document.getElementById('cfg-hpbar-btn');
-      const dmgLabels = ['全部', '高', '中', '低', '不顯示'];
+      // 修改此陣列敘述並新增 '只顯示10%'
+      const dmgLabels = ['全部', '只顯示75%', '只顯示50%', '只顯示25%', '只顯示10%', '不顯示'];
       const soundCatLabels = ['全部', '只播放防禦塔音效', '只播放敵人音效', '只播放主動技能音效', '只播放其餘按鍵音效'];
       const toastLabels = ['全部', '只顯示資源提示', '只顯示敵人提示', '只顯示防禦塔與技能提示', '不顯示'];
       const vfxLabels = ['全部', '只顯示攻擊特效', '只顯示狀態特效', '不顯示'];
@@ -2390,10 +2391,11 @@ function handleEditNameClick() {
 
     function addFloatingText(x, y, text, color = '#fff', fontSize = 12) {
       let mode = gameSettings.dmgNumMode;
-      if (mode === 4) return;
-      if (mode === 1 && Math.random() > 0.75) return;
-      if (mode === 2 && Math.random() > 0.50) return;
-      if (mode === 3 && Math.random() > 0.25) return;
+      if (mode === 5) return; // 不顯示
+      if (mode === 1 && Math.random() > 0.75) return; // 只顯示75%
+      if (mode === 2 && Math.random() > 0.50) return; // 只顯示50%
+      if (mode === 3 && Math.random() > 0.25) return; // 只顯示25%
+      if (mode === 4 && Math.random() > 0.10) return; // 只顯示10%
 
       floatingTexts.push({ x, y, text, color, alpha: 1.0, fontSize });
     }
