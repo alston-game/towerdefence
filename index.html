@@ -698,12 +698,28 @@
       <h2 style="color:var(--cyan); margin-bottom:10px;">🎮 歡迎來到成長型塔防</h2>
       <p style="font-size:13px; color:#aaa; margin-bottom:20px;">請選擇您的進入方式：</p>
       <div style="display:flex; flex-direction:column; gap:12px;">
+        <button class="btn" id="welcome-email-login-btn" style="padding:12px; background:var(--cyan); color:#12131C;">✉️ 使用 Gmail 信箱登入 / 註冊</button>
         <button class="btn btn-primary" id="welcome-google-login-btn" style="padding:12px;">🔑 使用 Google 帳號登入 (雲端備份進度)</button>
         <button class="btn" id="welcome-guest-btn" style="padding:12px;">👤 以訪客身份遊玩 (本次不登入進度不儲存)</button>
       </div>
     </div>
   </div>
 
+  <!-- Gmail 信箱登入/註冊 Modal -->
+  <div class="modal" id="email-auth-modal" style="z-index: 410;">
+    <div class="modal-content" style="width:380px; text-align:center;">
+      <h3 style="color:var(--cyan); margin-bottom:8px;">✉️ Gmail 信箱登入 / 註冊</h3>
+      <p style="font-size:12px; color:#aaa; margin-bottom:14px;">首次使用請輸入 Gmail 信箱與密碼點擊「註冊新帳號」</p>
+      <input type="email" id="auth-email-input" placeholder="請輸入您的 Gmail 信箱 (例: xxx@gmail.com)" style="width:100%; padding:9px 12px; border-radius:6px; border:1px solid var(--border-color); background:#12131C; color:#fff; font-size:13px; margin-bottom:10px; outline:none;" />
+      <input type="password" id="auth-password-input" placeholder="請輸入密碼 (至少 6 個字元)" style="width:100%; padding:9px 12px; border-radius:6px; border:1px solid var(--border-color); background:#12131C; color:#fff; font-size:13px; margin-bottom:16px; outline:none;" />
+      <div style="display:flex; gap:10px; margin-bottom:10px;">
+        <button class="btn btn-primary" id="email-signin-submit-btn" style="flex:1;">登入帳號</button>
+        <button class="btn" id="email-signup-submit-btn" style="flex:1; background:var(--purple); color:#000;">註冊新帳號</button>
+      </div>
+      <button class="btn" onclick="switchModal('email-auth-modal', 'welcome-auth-modal')" style="width:100%;">返回上一頁</button>
+    </div>
+  </div>
+  
   <!-- 名字設定 Modal -->
   <div class="modal" id="name-setting-modal" style="z-index: 380;">
     <div class="modal-content" style="width:360px; text-align:center;">
@@ -967,7 +983,8 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
     import { 
-      getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged 
+      getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged,
+      createUserWithEmailAndPassword, signInWithEmailAndPassword
     } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
     import { 
       getFirestore, doc, setDoc, getDoc, deleteDoc, collection, getDocs 
@@ -1172,40 +1189,74 @@ onAuthStateChanged(auth, async (user) => {
       if (typeof window.resetToDefaultNewGame === 'function') window.resetToDefaultNewGame();
     });
 
+    // 開啟信箱登入彈窗
+    document.getElementById('welcome-email-login-btn').addEventListener('click', () => {
+      switchModal('welcome-auth-modal', 'email-auth-modal');
+    });
+
+    // 信箱登入
+    document.getElementById('email-signin-submit-btn').addEventListener('click', async () => {
+      const email = document.getElementById('auth-email-input').value.trim();
+      const pwd = document.getElementById('auth-password-input').value;
+      if (!email || !pwd) return alert('請輸入完整的信箱與密碼！');
+      try {
+        const res = await signInWithEmailAndPassword(auth, email, pwd);
+        document.getElementById('email-auth-modal').style.display = 'none';
+        if (typeof window.showToast === 'function') window.showToast(`成功登入：${res.user.email}`, 'res');
+      } catch (err) {
+        alert(`登入失敗：${err.message}`);
+      }
+    });
+
+    // 信箱註冊
+    document.getElementById('email-signup-submit-btn').addEventListener('click', async () => {
+      const email = document.getElementById('auth-email-input').value.trim();
+      const pwd = document.getElementById('auth-password-input').value;
+      if (!email.toLowerCase().endsWith('@gmail.com')) return alert('請使用 @gmail.com 結尾的 Gmail 信箱註冊！');
+      if (pwd.length < 6) return alert('密碼長度至少需要 6 個字元！');
+      try {
+        const res = await createUserWithEmailAndPassword(auth, email, pwd);
+        document.getElementById('email-auth-modal').style.display = 'none';
+        if (typeof window.showToast === 'function') window.showToast(`註冊並登入成功：${res.user.email}`, 'res');
+      } catch (err) {
+        alert(`註冊失敗：${err.message}`);
+      }
+    });
+
     function updateAuthUI() {
-  const infoDiv = document.getElementById('settings-user-info');
-  const loginBtn = document.getElementById('settings-login-btn');
-  const logoutBtn = document.getElementById('settings-logout-btn');
-  const clearBtn = document.getElementById('settings-clear-btn');
-  const avatarImg = document.getElementById('user-avatar-img');
+      const infoDiv = document.getElementById('settings-user-info');
+      const loginBtn = document.getElementById('settings-login-btn');
+      const logoutBtn = document.getElementById('settings-logout-btn');
+      const clearBtn = document.getElementById('settings-clear-btn');
+      const avatarImg = document.getElementById('user-avatar-img');
 
       // 鉛筆修改名稱按鈕 HTML
       const editNameBtnHtml = `<button onclick="handleEditNameClick()" title="修改玩家暱稱" style="background:none; border:none; cursor:pointer; font-size:14px; margin-left:6px; vertical-align:middle; filter:drop-shadow(0 0 2px #000);">✏️</button>`;
 
-  if (window.currentUser) {
-    if (infoDiv) {
-      infoDiv.innerHTML = `已登入：<b>${window.playerName || window.currentUser.displayName || "玩家"}</b> (${window.currentUser.email})`;
-    }
-    if (loginBtn) loginBtn.style.display = 'none';
-    if (logoutBtn) logoutBtn.style.display = 'block';
-    if (clearBtn) clearBtn.style.display = 'block';
+      if (window.currentUser) {
+        if (infoDiv) {
+          infoDiv.innerHTML = `已登入：<b>${window.playerName || window.currentUser.displayName || "玩家"}</b> (${window.currentUser.email})`;
+        }
+        if (loginBtn) loginBtn.style.display = 'none';
+        if (logoutBtn) logoutBtn.style.display = 'block';
+        if (clearBtn) clearBtn.style.display = 'block';
     
-    // 關鍵修復：取得 Google 帳號頭像 URL 並顯示
-    if (avatarImg) {
-      avatarImg.src = window.currentUser.photoURL || 'https://lh3.googleusercontent.com/a/default-user';
-      avatarImg.style.display = 'block';
+        // 關鍵修復：取得 Google 帳號頭像 URL 並顯示
+       if (avatarImg && window.currentUser.photoURL) {
+          avatarImg.src = window.currentUser.photoURL || 'https://lh3.googleusercontent.com/a/default-user';
+          avatarImg.style.display = 'block';
+        }
+      } else {
+        if (infoDiv) {
+          infoDiv.innerHTML = `目前身份：<b>${window.playerName || "訪客"}</b> (未登入狀態，不存檔)`;
+        }
+        if (loginBtn) loginBtn.style.display = 'block';
+        if (logoutBtn) logoutBtn.style.display = 'none';
+       vif (clearBtn) clearBtn.style.display = 'none';
+        if (avatarImg) avatarImg.style.display = 'none';
+      }
     }
-  } else {
-    if (infoDiv) {
-      infoDiv.innerHTML = `目前身份：<b>${window.playerName || "訪客"}</b> (未登入狀態，不存檔)`;
-    }
-    if (loginBtn) loginBtn.style.display = 'block';
-    if (logoutBtn) logoutBtn.style.display = 'none';
-    if (clearBtn) clearBtn.style.display = 'none';
-    if (avatarImg) avatarImg.style.display = 'none';
-  }
-}
-window.updateAuthUI = updateAuthUI;
+    window.updateAuthUI = updateAuthUI;
   </script>
   <!-- 遊戲核心 JavaScript 控制邏輯與機制 -->
   <script>
