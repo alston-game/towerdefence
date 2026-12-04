@@ -711,7 +711,25 @@
       <h3 style="color:var(--cyan); margin-bottom:8px;">✉️ Gmail 信箱登入 / 註冊</h3>
       <p style="font-size:12px; color:#aaa; margin-bottom:14px;">首次使用請輸入 Gmail 信箱與密碼點擊「註冊新帳號」</p>
       <input type="email" id="auth-email-input" placeholder="請輸入您的 Gmail 信箱 (例: xxx@gmail.com)" style="width:100%; padding:9px 12px; border-radius:6px; border:1px solid var(--border-color); background:#12131C; color:#fff; font-size:13px; margin-bottom:10px; outline:none;" />
-      <input type="password" id="auth-password-input" placeholder="請輸入密碼 (至少 6 個字元)" style="width:100%; padding:9px 12px; border-radius:6px; border:1px solid var(--border-color); background:#12131C; color:#fff; font-size:13px; margin-bottom:16px; outline:none;" />
+      
+      <!-- 密碼輸入欄與右側眼睛切換按鈕 -->
+      <div style="position:relative; width:100%; margin-bottom:16px;">
+        <input type="password" id="auth-password-input" placeholder="請輸入密碼 (至少 6 個字元)" style="width:100%; padding:9px 38px 9px 12px; border-radius:6px; border:1px solid var(--border-color); background:#12131C; color:#fff; font-size:13px; outline:none;" />
+        <button type="button" id="toggle-password-visibility-btn" onclick="toggleAuthPasswordVisibility()" title="顯示/隱藏密碼" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:#aaa; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:2px;">
+          <!-- 預設閉眼圖示（加密狀態） -->
+          <svg id="eye-icon-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
+          <!-- 開眼圖示（明文查看狀態） -->
+          <svg id="eye-icon-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+
       <div style="display:flex; gap:10px; margin-bottom:10px;">
         <button class="btn btn-primary" id="email-signin-submit-btn" style="flex:1;">登入帳號</button>
         <button class="btn" id="email-signup-submit-btn" style="flex:1; background:var(--purple); color:#000;">註冊新帳號</button>
@@ -1055,79 +1073,73 @@ async function saveGameToCloud(user) {
 window.saveGameToCloud = saveGameToCloud;
 
 
-    // 🔥 修正 2：判斷帳號狀態，若為新帳號則直接繼承當前訪客的暱稱與進度
-async function loadGameFromCloud(user) {
-  if (!user) return false;
-  try {
-    const docRef = doc(db, "users", user.uid);
-    const docSnap = await getDoc(docRef);
+    async function loadGameFromCloud(user) {
+      if (!user) return false;
+      try {
+        const docRef = doc(db, "users", user.uid);
+        const docSnap = await getDoc(docRef);
 
-    if (docSnap.exists()) {
-      // 情況 A：該 Google 帳號已有存檔紀錄 -> 直接載入雲端進度
-      const data = docSnap.data();
-      if (data.playerName) {
-        window.playerName = data.playerName;
+        if (docSnap.exists()) {
+          // 情況 A：既有帳號 -> 直接載入雲端進度
+          const data = docSnap.data();
+          if (data.playerName) {
+            window.playerName = data.playerName;
+          }
+          window.lastNameChangeTime = data.lastNameChangeTime || 0;
+          window.voidShards = data.voidShards ?? 0;
+          window.purchasedAbyssNodes = new Set(data.purchasedAbyssNodes || []);
+          if (typeof window.loadSnapshotState === 'function') {
+            window.loadSnapshotState(data);
+          }
+          window.isCloudLoaded = true;
+          console.log("☁️ 已載入既有帳號進度");
+          return true;
+        } else {
+          // 情況 B：新帳號（信箱註冊或 Google 首次登入）-> 標記為初次取名並彈出取名視窗
+          window.isFirstTimeNaming = true;
+          window.isEditingNameFromSettings = false;
+          window.isCloudLoaded = true;
+
+          const nameInput = document.getElementById('player-name-input');
+          if (nameInput) {
+            // 若是訪客中途轉登入且已改過名，帶入訪客名；否則帶入 Google 顯示名稱或留空
+            const hasGuestCustomName = window.playerName && window.playerName !== "訪客";
+            nameInput.value = hasGuestCustomName ? window.playerName : (user.displayName || "");
+          }
+          const nameModal = document.getElementById('name-setting-modal');
+          if (nameModal) nameModal.style.display = 'flex';
+          return false;
+        }
+      } catch (e) {
+        console.error("雲端讀檔/初始化失敗：", e);
+        return false;
       }
-      window.lastNameChangeTime = data.lastNameChangeTime || 0; // 👈 新增這一行：還原冷卻時間
-      window.voidShards = data.voidShards ?? 0;
-      window.purchasedAbyssNodes = new Set(data.purchasedAbyssNodes || []);
-      if (typeof window.loadSnapshotState === 'function') {
-        window.loadSnapshotState(data);
-      }
-      window.isCloudLoaded = true;
-      console.log("☁️ 已載入既有帳號進度");
-      return true;
-    } else {
-      // 情況 B：該 Google 帳號從未登入過（無進度）
-      // 檢查玩家是否已在訪客模式輸入過自訂名稱（非預設的 "訪客"）
-      const hasGuestCustomName = window.playerName && window.playerName !== "訪客";
-      
-      if (!hasGuestCustomName) {
-        // 若連訪客名稱都沒取過，才使用 Google 預設名稱並儲存
-        window.playerName = user.displayName || "玩家";
-      }
-      
-      // 立即將「當前（訪客）的名稱與遊玩進度」直接存入該 Google 帳號
-      await saveGameToCloud(user);
-      window.isCloudLoaded = true;
-      console.log(`☁️ 新帳號已直接綁定並儲存進度，玩家名稱：${window.playerName}`);
-      return true; // 回傳 true，代表帳號已完成初始化，不需再彈出取名視窗
     }
-  } catch (e) {
-    console.error("雲端讀檔/初始化失敗：", e);
-    return false;
-  }
-}
-
-    // 綁定至 window 供全域與主遊戲邏輯呼叫
     window.loadGameFromCloud = loadGameFromCloud;
 
-    // 🔥 修正 1 & 2：登入狀態監聽器
-onAuthStateChanged(auth, async (user) => {
-  if (user) {
-    window.currentUser = user;
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        window.currentUser = user;
     
-    // 隱藏選擇登入彈窗與取名彈窗
-    const welcomeModal = document.getElementById('welcome-auth-modal');
-    if (welcomeModal) welcomeModal.style.display = 'none';
-    const nameModal = document.getElementById('name-setting-modal');
-    if (nameModal) nameModal.style.display = 'none';
+        // 隱藏歡迎與信箱登入彈窗（注意：不要在這裡關閉 name-setting-modal）
+        const welcomeModal = document.getElementById('welcome-auth-modal');
+        if (welcomeModal) welcomeModal.style.display = 'none';
+        const emailModal = document.getElementById('email-auth-modal');
+        if (emailModal) emailModal.style.display = 'none';
 
-    // 第一時間更新 UI（顯示 Google 頭像）
-    if (typeof window.updateAuthUI === 'function') window.updateAuthUI();
+        if (typeof window.updateAuthUI === 'function') window.updateAuthUI();
 
-    // 載入舊進度，或將訪客進度無縫寫入新帳號
-    await loadGameFromCloud(user);
+        // 載入舊進度，若為新帳號會自動開啟 #name-setting-modal
+        await loadGameFromCloud(user);
 
-    // 確保主介面與設定介面數字全部同步更新
-    if (typeof window.updateUI === 'function') window.updateUI();
-    if (typeof window.updateAuthUI === 'function') window.updateAuthUI();
-  } else {
-    window.currentUser = null;
-    window.isCloudLoaded = false;
-    if (typeof window.updateAuthUI === 'function') window.updateAuthUI();
-  }
-});
+        if (typeof window.updateUI === 'function') window.updateUI();
+        if (typeof window.updateAuthUI === 'function') window.updateAuthUI();
+      } else {
+        window.currentUser = null;
+        window.isCloudLoaded = false;
+        if (typeof window.updateAuthUI === 'function') window.updateAuthUI();
+      }
+    });
 
     async function deleteAccountDataFromCloud(user) {
       if (!user) return;
@@ -1863,66 +1875,80 @@ onAuthStateChanged(auth, async (user) => {
     window.showToast = showToast;
 
     // 新增：處理點擊設定中的修改名稱（鉛筆）按鈕
-function handleEditNameClick() {
-  // 僅針對「已登入 Google 帳號」檢查一週冷卻限制
-  if (window.currentUser && window.lastNameChangeTime && window.lastNameChangeTime > 0) {
-    const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    const elapsed = now - window.lastNameChangeTime;
+    function handleEditNameClick() {
+      // 僅針對「已登入 Google 帳號」檢查一週冷卻限制
+      if (window.currentUser && window.lastNameChangeTime && window.lastNameChangeTime > 0) {
+        const ONE_WEEK_MS = 24 * 60 * 60 * 1000; // 👈 調整為 1 天
+        const now = Date.now();
+        const elapsed = now - window.lastNameChangeTime;
 
-    if (elapsed < ONE_WEEK_MS) {
-      const remaining = ONE_WEEK_MS - elapsed;
-      const days = Math.floor(remaining / (24 * 60 * 60 * 1000));
-      const hours = Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-      const minutes = Math.max(1, Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)));
+        if (elapsed < ONE_WEEK_MS) {
+          const remaining = ONE_WEEK_MS - elapsed;
+          const days = Math.floor(remaining / (24 * 60 * 60 * 1000));
+          const hours = Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+          const minutes = Math.max(1, Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)));
 
-      let timeParts = [];
-      if (days > 0) timeParts.push(`${days} 天`);
-      if (hours > 0) timeParts.push(`${hours} 小時`);
-      if (days === 0 && minutes > 0) timeParts.push(`${minutes} 分鐘`);
+          let timeParts = [];
+          if (days > 0) timeParts.push(`${days} 天`);
+          if (hours > 0) timeParts.push(`${hours} 小時`);
+          if (days === 0 && minutes > 0) timeParts.push(`${minutes} 分鐘`);
 
-      showToast(`⏳ 修改名稱冷卻中！還需等待 ${timeParts.join(' ')} 才能再次修改。`, 'res');
-      return;
-    }
-  }
+          showToast(`⏳ 修改名稱冷卻中！還需等待 ${timeParts.join(' ')} 才能再次修改。`, 'res');
+          return;
+        }
+      }
 
-  // 標記此次是由「設定頁面」主動觸發的修改名稱
-  window.isEditingNameFromSettings = true;
+      // 標記此次是由「設定頁面」主動觸發的修改名稱
+      window.isEditingNameFromSettings = true;
   
-  // 關閉設定彈窗並開啟名稱輸入彈窗，預先填入目前名稱
-  document.getElementById('settings-modal').style.display = 'none';
-  const nameInput = document.getElementById('player-name-input');
-  if (nameInput) nameInput.value = window.playerName || "";
-  document.getElementById('name-setting-modal').style.display = 'flex';
-}
+      // 關閉設定彈窗並開啟名稱輸入彈窗，預先填入目前名稱
+      document.getElementById('settings-modal').style.display = 'none';
+      const nameInput = document.getElementById('player-name-input');
+      if (nameInput) nameInput.value = window.playerName || "";
+      document.getElementById('name-setting-modal').style.display = 'flex';
+    }
 
     function confirmPlayerName() {
       let inputVal = document.getElementById('player-name-input').value.trim();
-      if (!inputVal) inputVal = "玩家";
-  
-      // 若已登入 Google 帳號，且此次是透過設定按鈕主動修改名稱（非初次創角取名）
-      if (window.currentUser && window.isEditingNameFromSettings) {
-        window.lastNameChangeTime = Date.now(); // 開始計算一週冷卻時間
+      if (!inputVal) inputVal = (window.currentUser && window.currentUser.displayName) ? window.currentUser.displayName : "玩家";
+
+      // 僅在「從設定頁面主動修改名稱」時才記錄冷卻時間；初次註冊/首登取名不計算冷卻
+      if (window.currentUser && window.isEditingNameFromSettings && !window.isFirstTimeNaming) {
+        window.lastNameChangeTime = Date.now();
       }
       window.isEditingNameFromSettings = false;
+      window.isFirstTimeNaming = false;
 
       playerName = inputVal;
       window.playerName = playerName;
-  
+
       document.getElementById('name-setting-modal').style.display = 'none';
       if (typeof updateAuthUI === 'function') updateAuthUI();
-      renderSettingsUserInfoWithEditBtn(); // 👈 同步刷新
-  
-      // 若已登入 Google 帳號，立即將新名稱與冷卻時間同步儲存至雲端
+      renderSettingsUserInfoWithEditBtn();
+
       if (window.currentUser && typeof window.saveGameToCloud === 'function') {
         window.saveGameToCloud(window.currentUser);
-      }
-      showToast(`玩家暱稱已更新為：${playerName}`, 'res');
+     }
+      showToast(`玩家暱稱已設定為：${playerName}`, 'res');
     }
 
     function cancelPlayerName() {
       document.getElementById('name-setting-modal').style.display = 'none';
-      // 若是從「遊戲設定」點擊鉛筆按鈕開啟的，取消後自動返回設定視窗
+
+      // 若為新帳號首次取名時按取消，給予預設名稱並建立雲端存檔，避免下次重整又被當成新帳號
+      if (window.isFirstTimeNaming) {
+        window.isFirstTimeNaming = false;
+        if (!window.playerName || window.playerName === "訪客") {
+          playerName = (window.currentUser && window.currentUser.displayName) || "玩家";
+          window.playerName = playerName;
+        }
+        if (typeof updateAuthUI === 'function') updateAuthUI();
+        if (window.currentUser && typeof window.saveGameToCloud === 'function') {
+          window.saveGameToCloud(window.currentUser);
+        }
+        return;
+      }
+
       if (window.isEditingNameFromSettings) {
         window.isEditingNameFromSettings = false;
         document.getElementById('settings-modal').style.display = 'flex';
@@ -2064,8 +2090,26 @@ function handleEditNameClick() {
      */
     function openEmailAuthModal(sourceModalId = 'welcome-auth-modal') {
       emailAuthReturnModalId = sourceModalId;
+      const pwdInput = document.getElementById('auth-password-input');
+      const eyeClosed = document.getElementById('eye-icon-closed');
+      const eyeOpen = document.getElementById('eye-icon-open');
+      if (pwdInput) pwdInput.type = 'password';
+      if (eyeClosed) eyeClosed.style.display = 'block';
+      if (eyeOpen) eyeOpen.style.display = 'none';
       switchModal(sourceModalId, 'email-auth-modal');
     }
+    function toggleAuthPasswordVisibility() {
+      const pwdInput = document.getElementById('auth-password-input');
+      const eyeClosed = document.getElementById('eye-icon-closed');
+      const eyeOpen = document.getElementById('eye-icon-open');
+      if (!pwdInput) return;
+
+      const isHidden = pwdInput.type === 'password';
+      pwdInput.type = isHidden ? 'text' : 'password';
+      if (eyeClosed) eyeClosed.style.display = isHidden ? 'none' : 'block';
+      if (eyeOpen) eyeOpen.style.display = isHidden ? 'block' : 'none';
+    }
+    window.toggleAuthPasswordVisibility = toggleAuthPasswordVisibility;
     /**
      * 從 Gmail 信箱登入/註冊視窗返回正確的來源視窗
      */
