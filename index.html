@@ -3271,6 +3271,7 @@
       ui.goldVal.innerText = isCrackedMode ? '∞' : Math.floor(gold);
       ui.crystalVal.innerText = isCrackedMode ? '∞' : crystals;
       ui.starVal.innerText = isCrackedMode ? '∞' : starParticles;
+      ui.waveVal.innerText = currentWave;
 
       // 僅更新防禦塔數量文字，不重建整個 parentElement.innerHTML
       const countContainer = ui.towerCountVal.parentElement;
