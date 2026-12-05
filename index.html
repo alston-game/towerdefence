@@ -2440,7 +2440,7 @@
       const odCost = getOverdriveCost();
       if (overdriveState !== 'ready') return;
       if (!waveInProgress) return showToast('⚠️ 只能在戰鬥進行中啟動超能過載！', 'towerSkill');
-      if (!isCrackedMode && starParticles < odCost) return showToast(🌟 星核微粒不足 (需要${odCost} 個)！, 'res');
+      if (!isCrackedMode && starParticles < odCost) return showToast(`🌟 星核微粒不足 (需要${odCost} 個)！`, 'res');
       let hasPromotedTower = towers.some(t => t.isPromoted);
       if (!hasPromotedTower) return showToast('⚠️ 場上尚無晉升的防禦塔，無法發動超能過載！', 'towerSkill');
 
@@ -3380,7 +3380,7 @@
 
     function startPlacement(type) {
       const reqW = TOWER_TYPES[type].reqWave || 0;
-      if (!isCrackedMode && currentWave < reqW) return showToast(🔒 【${TOWER_TYPES[type].name}】需達到第 ${reqW} 波方可解鎖！, 'towerSkill');
+      if (!isCrackedMode && currentWave < reqW) return showToast(`🔒 【${TOWER_TYPES[type].name}】需達到第 ${reqW} 波方可解鎖！`, 'towerSkill');
       if (towers.length >= getMaxTowerCount()) return showToast(`防禦塔數量已達上限 (${getMaxTowerCount()}座)！`, 'towerSkill');
       if (type === 'gold' && towers.filter(t => t.type === 'gold').length >= getMaxGoldTowerCount()) return showToast(`點金之塔上限為 ${getMaxGoldTowerCount()} 座！`, 'towerSkill');
       if (!isCrackedMode && gold < TOWER_TYPES[type].cost) return showToast('金幣不足！', 'res');
