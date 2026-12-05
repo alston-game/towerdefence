@@ -824,6 +824,16 @@
         <button class="btn btn-primary" id="settings-login-btn" style="width:100%;">🔑 登入 Google 帳號</button>
         <button class="btn btn-danger" id="settings-logout-btn" onclick="promptLogoutConfirm()" style="width:100%; display:none;">🚪 登出帳號</button>
         <button class="btn" id="settings-clear-btn" onclick="promptClearAccountConfirm()" style="width:100%; display:none; background:#aa0000; color:#fff; border:none;">🔥 清除帳號進度</button>
+        <!-- 新增：邀請碼輸入區（已登入且尚未綁定時顯示） -->
+        <div id="invite-code-input-group" style="display:none; gap:6px; margin-top:4px;">
+          <input type="text" id="invite-code-input" maxlength="7" placeholder="請輸入 7 碼邀請碼..." style="flex:1; padding:8px 10px; border-radius:6px; border:1px solid var(--border-color); background:#12131C; color:#fff; font-size:13px; text-transform:uppercase; outline:none;" />
+          <button class="btn btn-primary" id="invite-code-submit-btn" onclick="submitInviteCode()" style="padding:8px 14px;">驗證</button>
+        </div>
+        <!-- 新增：破解版切換與管理員查詢按鈕列 -->
+        <div id="cracked-mode-btn-group" style="display:none; gap:8px; margin-top:4px;">
+          <button class="btn" id="toggle-cracked-mode-btn" onclick="toggleCrackedMode()" style="flex:1; background:linear-gradient(135deg, #ff5555, #bd93f9); color:#fff; border:none;">🔓 開啟破解版</button>
+          <button class="btn" id="admin-invite-list-btn" onclick="openInviteCodesAdminModal()" style="display:none; width:42px; background:var(--card-bg); border:1px solid var(--cyan); color:var(--cyan); font-weight:bold;" title="查看所有邀請碼狀態">#</button>
+        </div>
       </div>
 
       <button class="btn" onclick="document.getElementById('settings-modal').style.display='none'" style="margin-top:15px; width:100%;">關閉設定 [Esc]</button>
@@ -952,6 +962,28 @@
       <button class="btn" onclick="closeAbyssMatrixModal()" style="margin-top:12px; width:100%;">關閉 [Esc]</button>
     </div>
   </div>
+
+  <!-- 新增：破解版專用「選擇波次」彈窗 -->
+  <div class="modal" id="cracked-wave-select-modal" style="z-index: 430;">
+    <div class="modal-content" style="width:360px; text-align:center;">
+      <h3 style="color:var(--primary); margin-bottom:8px;">🌊 選擇跳轉波次 (破解版)</h3>
+      <p style="font-size:12px; color:#aaa; margin-bottom:14px;">輸入目標波次（輸入 0 為初始整備期，輸入 50 則跳至第 50 波開始前狀態，場上防禦塔保留）</p>
+      <input type="number" id="cracked-wave-input" min="0" max="9999" placeholder="請輸入波次數字 (例如: 50)" style="width:100%; padding:9px 12px; border-radius:6px; border:1px solid var(--border-color); background:#12131C; color:#fff; font-size:14px; margin-bottom:15px; outline:none; text-align:center;" />
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-primary" onclick="confirmCrackedWaveJump()" style="flex:1;">確認跳轉 [Enter]</button>
+        <button class="btn" onclick="switchModal('cracked-wave-select-modal', 'settings-modal')" style="flex:1;">取消 [Esc]</button>
+      </div>
+    </div>
+  </div>
+  <!-- 新增：管理員查看邀請碼總覽彈窗 -->
+  <div class="modal" id="invite-codes-admin-modal" style="z-index: 440;">
+    <div class="modal-content" style="width:480px;">
+      <h3 style="color:var(--cyan); margin-bottom:6px; border-bottom:1px solid var(--border-color); padding-bottom:8px;">🔑 邀請碼使用狀態總覽 (共 50 組)</h3>
+      <p style="font-size:11px; color:#aaa; margin-bottom:10px;">亮色為未使用；灰色為已綁定（點擊灰色邀請碼可查看綁定帳號）</p>
+      <div id="invite-codes-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(95px, 1fr)); gap:8px; max-height:330px; overflow-y:auto; padding:4px;"></div>
+      <button class="btn" onclick="switchModal('invite-codes-admin-modal', 'settings-modal')" style="margin-top:15px; width:100%;">返回設定 [Esc]</button>
+    </div>
+  </div>
   
   <!-- 敵人圖鑑 Modal -->
   <div class="modal" id="codex-modal">
@@ -1030,51 +1062,50 @@
     window.auth = auth;
 
     // 🔥 修正 1：確保直接抓取當前遊戲最新進度並完整寫入 Firestore
-async function saveGameToCloud(user) {
-  if (!user) return;
-  try {
-    // 若戰鬥進行中，僅儲存已通關的上一波次；若在整備期則儲存當前波次
-    const waveToSave = window.waveInProgress ? Math.max(0, (window.currentWave || 0) - 1) : (window.currentWave || 0);
-    const talentsObj = window.talents || {};
-    const skillsObj = window.activeSkills || {};
+    async function saveGameToCloud(user) {
+      if (!user || window.isCrackedMode) return;
+      try {
+        // 若戰鬥進行中，僅儲存已通關的上一波次；若在整備期則儲存當前波次
+        const waveToSave = window.waveInProgress ? Math.max(0, (window.currentWave || 0) - 1) : (window.currentWave || 0);
+        const talentsObj = window.talents || {};
+        const skillsObj = window.activeSkills || {};
     
-    const saveData = {
-      playerName: window.playerName || user.displayName || "玩家",
-      lastNameChangeTime: window.lastNameChangeTime || 0, // 👈 新增這一行：記錄上次修改名稱的時間戳記
-      photoURL: user.photoURL || "",
-      currentWave: waveToSave,
-      hp: window.hp ?? 100,
-      gold: window.gold ?? 300,
-      crystals: window.crystals ?? 0,
-      starParticles: window.starParticles ?? 0,
-      stats: window.stats || { totalKills: 0, totalDamage: 0, totalGoldEarned: 300 },
-      gameSettings: window.gameSettings || {},
-      unlockedAchievements: Array.from(window.unlockedAchievements || []),
-      claimedAchievements: Array.from(window.claimedAchievements || []),
-      newAchievementAlerts: Array.from(window.newAchievementAlerts || []),
-      talents: Object.keys(talentsObj).reduce((a, k) => (a[k] = talentsObj[k].lv, a), {}),
-      activeSkills: Object.keys(skillsObj).reduce((a, k) => (a[k] = { valLv: skillsObj[k].valLv, cdLv: skillsObj[k].cdLv, timer: skillsObj[k].timer }, a), {}),
-      towers: (window.towers || []).map(t => ({
-        type: t.type, x: t.x, y: t.y, dmgLv: t.dmgLv, rngLv: t.rngLv, spdLv: t.spdLv, specLv: t.specLv,
-        totalDamageDealt: t.totalDamageDealt || 0, totalGoldEarned: t.totalGoldEarned || 0, isPromoted: !!t.isPromoted, infernoMode: t.infernoMode || 1
-      })),
-      savedCheckpointsMap: window.savedCheckpointsMap || {},
-      seenEnemyTypes: Array.from(window.seenEnemyTypes || []),
-      unlockedCodexEnemies: Array.from(window.unlockedCodexEnemies || []),
-      newCodexAlerts: Array.from(window.newCodexAlerts || []),
-      lastUpdated: new Date(),
-      voidShards: window.voidShards ?? 0,
-      purchasedAbyssNodes: Array.from(window.purchasedAbyssNodes || [])
-    };
+        const saveData = {
+          playerName: window.playerName || user.displayName || "玩家",
+          lastNameChangeTime: window.lastNameChangeTime || 0, // 👈 新增這一行：記錄上次修改名稱的時間戳記
+          photoURL: user.photoURL || "",
+          currentWave: waveToSave,
+          hp: window.hp ?? 100,
+          gold: window.gold ?? 300,
+          crystals: window.crystals ?? 0,
+          starParticles: window.starParticles ?? 0,
+          stats: window.stats || { totalKills: 0, totalDamage: 0, totalGoldEarned: 300 },
+          gameSettings: window.gameSettings || {},
+          unlockedAchievements: Array.from(window.unlockedAchievements || []),
+          claimedAchievements: Array.from(window.claimedAchievements || []),
+          newAchievementAlerts: Array.from(window.newAchievementAlerts || []),
+          talents: Object.keys(talentsObj).reduce((a, k) => (a[k] = talentsObj[k].lv, a), {}),
+          activeSkills: Object.keys(skillsObj).reduce((a, k) => (a[k] = { valLv: skillsObj[k].valLv, cdLv: skillsObj[k].cdLv, timer: skillsObj[k].timer }, a), {}),
+          towers: (window.towers || []).map(t => ({
+            type: t.type, x: t.x, y: t.y, dmgLv: t.dmgLv, rngLv: t.rngLv, spdLv: t.spdLv, specLv: t.specLv,
+            totalDamageDealt: t.totalDamageDealt || 0, totalGoldEarned: t.totalGoldEarned || 0, isPromoted: !!t.isPromoted, infernoMode: t.infernoMode || 1
+          })),
+          savedCheckpointsMap: window.savedCheckpointsMap || {},
+          seenEnemyTypes: Array.from(window.seenEnemyTypes || []),
+          unlockedCodexEnemies: Array.from(window.unlockedCodexEnemies || []),
+          newCodexAlerts: Array.from(window.newCodexAlerts || []),
+          lastUpdated: new Date(),
+          voidShards: window.voidShards ?? 0,
+          purchasedAbyssNodes: Array.from(window.purchasedAbyssNodes || [])
+        };
 
-    await setDoc(doc(db, "users", user.uid), saveData, { merge: true });
-    console.log(`☁️ 雲端進度儲存成功！(波次: ${waveToSave}, 金幣: ${saveData.gold})`);
-  } catch (e) {
-    console.error("雲端存檔失敗：", e);
-  }
-}
-window.saveGameToCloud = saveGameToCloud;
-
+        await setDoc(doc(db, "users", user.uid), saveData, { merge: true });
+        console.log(`☁️ 雲端進度儲存成功！(波次: ${waveToSave}, 金幣: ${saveData.gold})`);
+      } catch (e) {
+        console.error("雲端存檔失敗：", e);
+      }
+    }
+    window.saveGameToCloud = saveGameToCloud;
 
     async function loadGameFromCloud(user) {
       if (!user) return false;
@@ -1085,6 +1116,7 @@ window.saveGameToCloud = saveGameToCloud;
         if (docSnap.exists()) {
           // 情況 A：既有帳號 -> 直接載入雲端進度
           const data = docSnap.data();
+          window.boundInviteCode = data.boundInviteCode || null;
           if (data.playerName) {
             window.playerName = data.playerName;
           }
@@ -1099,6 +1131,7 @@ window.saveGameToCloud = saveGameToCloud;
           return true;
         } else {
           // 情況 B：新帳號（信箱註冊或 Google 首次登入）-> 標記為初次取名並彈出取名視窗
+          window.boundInviteCode = null;
           window.isFirstTimeNaming = true;
           window.isEditingNameFromSettings = false;
           window.isCloudLoaded = true;
@@ -1182,6 +1215,69 @@ window.saveGameToCloud = saveGameToCloud;
     window.deleteAccountDataFromCloud = deleteAccountDataFromCloud;
     window.fetchLeaderboardData = fetchLeaderboardData;
 
+    // 50 組邀請碼與雲端驗證/查詢函式
+    const VALID_INVITE_CODES = [
+      "A7K9M2P", "B3X8N4Q", "C9V2W6R", "D5H8J3T", "E4P7Y9Z",
+      "F8M3K6W", "G2N9R5X", "H6Q4T8B", "J9W2C7F", "K3Y6D8M",
+      "M7B4F9N", "N2C8G5P", "P5D3H7Q", "Q8F6J2R", "R4G9K3T",
+      "S6H2M8V", "T9J5N4W", "U3K7P6X", "V7M4Q9Y", "W2N8R3Z",
+      "X5P3T7A", "Y8Q6V2C", "Z4R9W5E", "2A6T8X9", "3B7V4Y5",
+      "4C8W9Z2", "5D9X3A6", "6E2Y7B8", "7F3Z5C9", "8G4A9D2",
+      "9H5B2E7", "A2J6C8F", "B4K9D3G", "C6M3E7H", "D8N5F2J",
+      "E3P8G6K", "F5Q2H9M", "G7R6J4N", "H9T3K8P", "J2V7M5Q",
+      "K4W9N3R", "M6X2P7T", "N8Y5Q4V", "P3Z8R6W", "Q5A2T9X",
+      "R7B6V3Y", "S9C4W8Z", "T2D7X5A", "U4E9Y2B", "V6F3Z7C"
+    ];
+    window.VALID_INVITE_CODES = VALID_INVITE_CODES;
+
+    window.verifyAndBindInviteCodeToCloud = async function(rawCode) {
+      const user = window.currentUser;
+      if (!user) return { ok: false, msg: "請先登入帳號！" };
+      const code = (rawCode || "").trim().toUpperCase();
+      if (!VALID_INVITE_CODES.includes(code)) {
+        return { ok: false, msg: "❌ 無效的邀請碼！" };
+      }
+      try {
+        const codeRef = doc(db, "invite_codes", code);
+        const codeSnap = await getDoc(codeRef);
+        if (codeSnap.exists()) {
+          const info = codeSnap.data();
+          if (info.uid !== user.uid) {
+            return { ok: false, msg: "⚠️ 此邀請碼已被其他帳號綁定，無法重複使用！" };
+          }
+        } else {
+          await setDoc(codeRef, {
+            code: code,
+            uid: user.uid,
+            email: user.email || "",
+            playerName: window.playerName || user.displayName || "玩家",
+            boundAt: new Date()
+          });
+        }
+        window.boundInviteCode = code;
+        await setDoc(doc(db, "users", user.uid), { boundInviteCode: code }, { merge: true });
+        return { ok: true, code: code };
+      } catch (e) {
+        console.error("邀請碼驗證失敗：", e);
+        return { ok: false, msg: "驗證連線失敗，請檢查網路或 Firestore 權限！" };
+      }
+    }; // 50 組邀請碼與雲端驗證/查詢函式（結束）
+
+    window.fetchAllInviteCodesStatus = async function() {
+      const usedMap = {};
+      try {
+        const snap = await getDocs(collection(db, "invite_codes"));
+        snap.forEach(d => { usedMap[d.id] = d.data(); });
+      } catch (e) {
+        console.error("讀取邀請碼列表失敗：", e);
+      }
+      return VALID_INVITE_CODES.map(code => ({
+        code,
+        used: !!usedMap[code],
+        boundInfo: usedMap[code] || null
+      }));
+    };
+
     // 🔥 修正 3：登入按鈕事件綁定與觸發流程優化
     const handleGoogleLogin = () => {
       signInWithPopup(auth, provider).then((result) => {
@@ -1251,8 +1347,10 @@ window.saveGameToCloud = saveGameToCloud;
       const logoutBtn = document.getElementById('settings-logout-btn');
       const clearBtn = document.getElementById('settings-clear-btn');
       const avatarImg = document.getElementById('user-avatar-img');
-      // 鉛筆修改名稱按鈕 HTML
-      const editNameBtnHtml = `<button onclick="handleEditNameClick()" title="修改玩家暱稱" style="background:none; border:none; cursor:pointer; font-size:14px; margin-left:6px; vertical-align:middle; filter:drop-shadow(0 0 2px #000);">✏️</button>`;
+      const inviteGroup = document.getElementById('invite-code-input-group');
+      const crackedGroup = document.getElementById('cracked-mode-btn-group');
+      const toggleCrackedBtn = document.getElementById('toggle-cracked-mode-btn');
+      const adminListBtn = document.getElementById('admin-invite-list-btn');
 
       if (window.currentUser) {
         if (infoDiv) {
@@ -1267,6 +1365,31 @@ window.saveGameToCloud = saveGameToCloud;
           avatarImg.src = window.currentUser.photoURL || 'https://lh3.googleusercontent.com/a/default-user';
           avatarImg.style.display = 'block';
         }
+
+        const userEmail = (window.currentUser.email || "").toLowerCase();
+        const isAdmin = userEmail === "awu002920@gmail.com";
+        const hasAccess = isAdmin || !!window.boundInviteCode;
+
+        if (hasAccess) {
+          if (inviteGroup) inviteGroup.style.display = 'none';
+          if (crackedGroup) crackedGroup.style.display = 'flex';
+          if (adminListBtn) adminListBtn.style.display = isAdmin ? 'flex' : 'none';
+          if (toggleCrackedBtn) {
+            if (window.isCrackedMode) {
+              toggleCrackedBtn.innerText = '🔙 回到正常版';
+              toggleCrackedBtn.style.background = 'var(--orange)';
+              toggleCrackedBtn.style.color = '#12131C';
+            } else {
+              toggleCrackedBtn.innerText = '🔓 開啟破解版';
+              toggleCrackedBtn.style.background = 'linear-gradient(135deg, #ff5555, #bd93f9)';
+              toggleCrackedBtn.style.color = '#fff';
+            }
+          }
+        } else {
+          if (inviteGroup) inviteGroup.style.display = 'flex';
+          if (crackedGroup) crackedGroup.style.display = 'none';
+          if (adminListBtn) adminListBtn.style.display = 'none';
+        }
       } else {
         if (infoDiv) {
           infoDiv.innerHTML = `目前身份：<b>${window.playerName || "訪客"}</b> (未登入狀態，不存檔)`;
@@ -1276,6 +1399,9 @@ window.saveGameToCloud = saveGameToCloud;
         if (logoutBtn) logoutBtn.style.display = 'none';
         if (clearBtn) clearBtn.style.display = 'none';
         if (avatarImg) avatarImg.style.display = 'none';
+        if (inviteGroup) inviteGroup.style.display = 'none';
+        if (crackedGroup) crackedGroup.style.display = 'none';
+        if (adminListBtn) adminListBtn.style.display = 'none';
       }
     }
     window.updateAuthUI = updateAuthUI;
@@ -1290,6 +1416,181 @@ window.saveGameToCloud = saveGameToCloud;
     window.voidShards = voidShards;
     let purchasedAbyssNodes = new Set();
     window.purchasedAbyssNodes = purchasedAbyssNodes;
+
+    // 破解版狀態變數與核心函式
+    let isCrackedMode = false;
+    window.isCrackedMode = false;
+    let normalProgressBackup = null;
+
+    async function submitInviteCode() {
+      const inputEl = document.getElementById('invite-code-input');
+      const btnEl = document.getElementById('invite-code-submit-btn');
+      if (!inputEl) return;
+      const code = inputEl.value.trim().toUpperCase();
+      if (code.length !== 7) return showToast('請輸入完整的 7 碼邀請碼！', 'res');
+
+      if (btnEl) { btnEl.disabled = true; btnEl.innerText = '驗證中...'; }
+      const res = await window.verifyAndBindInviteCodeToCloud(code);
+      if (btnEl) { btnEl.disabled = false; btnEl.innerText = '驗證'; }
+
+      if (res.ok) {
+        inputEl.value = '';
+        showToast(`🎉 邀請碼【${res.code}】驗證並綁定成功！`, 'res');
+        if (typeof updateAuthUI === 'function') updateAuthUI();
+      } else {
+        showToast(res.msg, 'res');
+      }
+    }
+
+    async function toggleCrackedMode() {
+      if (!window.currentUser) return;
+      if (!isCrackedMode) {
+        if (typeof window.saveGameToCloud === 'function') {
+          await window.saveGameToCloud(window.currentUser);
+        }
+        normalProgressBackup = createCurrentStateSnapshot();
+        normalProgressBackup.savedCheckpointsMap = JSON.parse(JSON.stringify(savedCheckpointsMap || {}));
+
+        isCrackedMode = true;
+        window.isCrackedMode = true;
+        resetToDefaultNewGame();
+
+        updateAuthUI();
+        updateSettingsUI();
+        updateUI();
+        updateSkillUI();
+        updateTechUI();
+        updateTowerShopUI();
+        renderAbyssMatrix();
+        showToast('🔓 已進入破解版模式！（全資源 ∞、無波次限制、不儲存雲端）', 'res');
+      } else {
+        isCrackedMode = false;
+        window.isCrackedMode = false;
+        if (normalProgressBackup) {
+          loadSnapshotState(normalProgressBackup);
+          normalProgressBackup = null;
+        } else if (typeof window.loadGameFromCloud === 'function') {
+          await window.loadGameFromCloud(window.currentUser);
+        }
+        updateAuthUI();
+        updateSettingsUI();
+        updateUI();
+        updateSkillUI();
+        updateTechUI();
+        updateTowerShopUI();
+        renderAbyssMatrix();
+        showToast('🔙 已回到正常版並載入原進度！', 'res');
+      }
+    }
+
+    function confirmCrackedWaveJump() {
+      const inputEl = document.getElementById('cracked-wave-input');
+      const targetWave = parseInt(inputEl ? inputEl.value : '0', 10);
+      if (isNaN(targetWave) || targetWave < 0) {
+        return showToast('請輸入大於或等於 0 的有效波次數字！', 'res');
+      }
+
+      waveInProgress = false;
+      window.waveInProgress = false;
+      waveSpawnQueue = [];
+      enemies = [];
+      projectiles = [];
+      barriers = [];
+      shockwaves = [];
+      bossBeams = [];
+      cannonExplosions = [];
+      activeVisualEffects = [];
+      deadEnemyGraveyard = [];
+      meteorQueue = [];
+      targetMarkQueue = [];
+      mageFireballs = [];
+      archmagePortals = [];
+      singularityProjectiles = [];
+      singularityOrbs = [];
+      updateBlackHoleAmbience(0);
+      updateFireballLoopSound();
+      stopLightShieldAmbience();
+      stopBlizzardSound();
+      stopHumSound();
+      updateThunderChargeSound(false);
+
+      currentWave = Math.max(0, targetWave - 1);
+      window.currentWave = currentWave;
+      hp = maxHp;
+      window.hp = hp;
+
+      document.getElementById('cracked-wave-select-modal').style.display = 'none';
+      updateUI();
+      updateSkillUI();
+      updateTowerShopUI();
+      renderGame();
+      showToast(targetWave === 0 ? '🌊 已跳轉至初始整備狀態！' : `🌊 已跳轉至第 ${targetWave} 波開始前狀態（場上防禦塔已保留）！`, 'res');
+    }
+
+    async function openInviteCodesAdminModal() {
+      document.getElementById('settings-modal').style.display = 'none';
+      const modal = document.getElementById('invite-codes-admin-modal');
+      const grid = document.getElementById('invite-codes-grid');
+      grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:#888; padding:15px;">讀取邀請碼狀態中...</div>';
+      modal.style.display = 'flex';
+
+      const list = await window.fetchAllInviteCodesStatus();
+      grid.innerHTML = '';
+
+      list.forEach(item => {
+        const card = document.createElement('div');
+        card.style.cssText = `
+          position: relative; padding: 8px 6px; border-radius: 6px;
+          text-align: center; font-family: monospace; font-size: 12px; font-weight: bold;
+          border: 1px solid ${item.used ? '#555' : 'var(--primary)'};
+          background: ${item.used ? '#22232a' : 'rgba(80, 250, 123, 0.12)'};
+          color: ${item.used ? '#777' : 'var(--primary)'};
+          cursor: ${item.used ? 'pointer' : 'default'};
+        `;
+        card.innerText = item.code;
+        if (item.used && item.boundInfo) {
+          card.title = '點擊查看綁定帳號';
+          card.onclick = (e) => {
+            e.stopPropagation();
+            showInviteCodeBubble(item, card);
+          };
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    function showInviteCodeBubble(item, anchorEl) {
+      document.querySelectorAll('.skill-bubble-popover').forEach(p => p.remove());
+      const popover = document.createElement('div');
+      popover.className = 'skill-bubble-popover';
+      popover.style.display = 'block';
+      popover.onclick = (e) => { e.stopPropagation(); popover.remove(); };
+
+      const boundEmail = item.boundInfo.email || '未知信箱';
+      const boundName = item.boundInfo.playerName || '未知玩家';
+      popover.innerHTML = `
+        <div style="font-weight:bold; color:var(--cyan); font-size:13px; margin-bottom:5px;">🔑 邀請碼：${item.code}</div>
+        <div style="font-size:12px; color:#f8f8f2; line-height:1.5;">
+          <b>狀態：</b>已綁定使用<br>
+          <b>綁定帳號：</b>${boundEmail}<br>
+          <b>玩家暱稱：</b>${boundName}
+        </div>
+      `;
+      document.body.appendChild(popover);
+
+      const btnRect = anchorEl.getBoundingClientRect();
+      const popRect = popover.getBoundingClientRect();
+      const margin = 8;
+      let left = btnRect.right - popRect.width + 12;
+      left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, left));
+      let top = window.scrollY + btnRect.top - popRect.height - 10;
+      if (btnRect.top - popRect.height - 10 < margin) {
+        top = window.scrollY + btnRect.bottom + 10;
+        popover.classList.add('arrow-top');
+      }
+      popover.style.left = `${window.scrollX + left}px`;
+      popover.style.top = `${top}px`;
+    } // 破解版狀態變數與核心函式（結束）
 
     const ABYSS_NODES = [
       // 第一層（中心）
@@ -1402,9 +1703,9 @@ window.saveGameToCloud = saveGameToCloud;
 
     function renderAbyssMatrix() {
       const valEl = document.getElementById('matrix-void-val');
-      if (valEl) valEl.innerText = voidShards;
+      if (valEl) valEl.innerText = isCrackedMode ? '∞' : voidShards;
       const partEl = document.getElementById('matrix-particle-val');
-      if (partEl) partEl.innerText = starParticles;
+      if (partEl) partEl.innerText = isCrackedMode ? '∞' : starParticles;
       const canvasEl = document.getElementById('abyss-hex-canvas');
       if (!canvasEl) return;
       canvasEl.innerHTML = '';
@@ -1419,7 +1720,7 @@ window.saveGameToCloud = saveGameToCloud;
         const isPurchased = purchasedAbyssNodes.has(node.id);
         const isUnlocked = isAbyssNodeUnlocked(node);
         const particleCost = node.cost * 25;
-        const canAfford = !isPurchased && isUnlocked && voidShards >= node.cost && starParticles >= particleCost;
+        const canAfford = !isPurchased && isUnlocked && (isCrackedMode || (voidShards >= node.cost && starParticles >= particleCost));
 
         const el = document.createElement('div');
         el.className = 'hex-node' +
@@ -1441,14 +1742,15 @@ window.saveGameToCloud = saveGameToCloud;
         el.addEventListener('click', () => {
           if (window._hexDragged || isPurchased) return;
           if (!isUnlocked) return showToast('需先啟動相鄰的深淵節點！', 'towerSkill');
-          if (voidShards < node.cost || starParticles < particleCost) {
+          if (!isCrackedMode && (voidShards < node.cost || starParticles < particleCost)) {
             return showToast(`資源不足！需要 🔮${node.cost} 虛空原晶與 🌟${particleCost} 星核微粒！`, 'res');
           }
-
-          voidShards -= node.cost;
-          starParticles -= particleCost;
-          window.voidShards = voidShards;
-          window.starParticles = starParticles;
+          if (!isCrackedMode) {
+            voidShards -= node.cost;
+            starParticles -= particleCost;
+            window.voidShards = voidShards;
+            window.starParticles = starParticles;
+          }
           purchasedAbyssNodes.add(node.id);
           window.purchasedAbyssNodes = purchasedAbyssNodes;
           rebuildAbyssBonusCache();
@@ -2097,6 +2399,10 @@ window.saveGameToCloud = saveGameToCloud;
               window.currentUser = null;
               window.isCloudLoaded = false;
               window.lastNameChangeTime = 0;
+              isCrackedMode = false;
+              window.isCrackedMode = false;
+              normalProgressBackup = null;
+              window.boundInviteCode = null;
               playerName = "訪客";
               window.playerName = playerName;
               resetToDefaultNewGame();
@@ -2134,11 +2440,11 @@ window.saveGameToCloud = saveGameToCloud;
       const odCost = getOverdriveCost();
       if (overdriveState !== 'ready') return;
       if (!waveInProgress) return showToast('⚠️ 只能在戰鬥進行中啟動超能過載！', 'towerSkill');
-      if (starParticles < odCost) return showToast(`🌟 星核微粒不足 (需要${odCost} 個)！`, 'res');
+      if (!isCrackedMode && starParticles < odCost) return showToast(🌟 星核微粒不足 (需要${odCost} 個)！, 'res');
       let hasPromotedTower = towers.some(t => t.isPromoted);
       if (!hasPromotedTower) return showToast('⚠️ 場上尚無晉升的防禦塔，無法發動超能過載！', 'towerSkill');
 
-      starParticles -= odCost;
+      if (!isCrackedMode) starParticles -= odCost;
       overdriveState = 'active';
       overdriveTimer = 10.0 + getAbyssMatrixBonus('overdriveDur');
       playSound('overdrive');
@@ -2246,7 +2552,16 @@ window.saveGameToCloud = saveGameToCloud;
     
     function openTechModal() { pauseGameIfRunning(); updateTechUI(); document.getElementById('tech-modal').style.display = 'flex'; }
     function openCodexModalWithPause() { pauseGameIfRunning(); openCodexModal(); }
-    function openCheckpointPanelFromSettings() { document.getElementById('settings-modal').style.display = 'none'; openCheckpointPanel(); }
+    function openCheckpointPanelFromSettings() {
+      document.getElementById('settings-modal').style.display = 'none';
+      if (isCrackedMode) {
+        const inp = document.getElementById('cracked-wave-input');
+        if (inp) inp.value = currentWave + 1;
+        document.getElementById('cracked-wave-select-modal').style.display = 'flex';
+        return;
+      }
+      openCheckpointPanel();
+    }
     const GAME_GUIDE_CONTENT = {
       core: {
         title: '⚔️ 遊戲核心玩法',
@@ -2376,6 +2691,8 @@ window.saveGameToCloud = saveGameToCloud;
       if (vfxBtn) vfxBtn.innerText = vfxLabels[gameSettings.vfxMode];
       if (hpBarBtn) hpBarBtn.innerText = hpBarLabels[gameSettings.enemyHpBarMode || 0];
       if (bgmBtn) bgmBtn.innerText = gameSettings.bgmEnabled !== false ? '開啟' : '關閉';
+      const cpBtn = document.querySelector('button[onclick="openCheckpointPanelFromSettings()"]');
+      if (cpBtn) cpBtn.innerText = isCrackedMode ? '🌊 選擇波次' : '📜 跳回存檔點';
       if (typeof updateAuthUI === 'function') updateAuthUI();
     }
 
@@ -2949,12 +3266,11 @@ window.saveGameToCloud = saveGameToCloud;
       maxHp = 100 + talents.maxHpBonus.lv * 25;
       if (hp > maxHp) hp = maxHp;
 
-      ui.hpVal.innerText = Math.max(0, Math.floor(hp));
-      ui.maxHpVal.innerText = maxHp;
-      ui.goldVal.innerText = Math.floor(gold);
-      ui.crystalVal.innerText = crystals;
-      ui.starVal.innerText = starParticles;
-      ui.waveVal.innerText = currentWave;
+      ui.hpVal.innerText = isCrackedMode ? '∞' : Math.max(0, Math.floor(hp));
+      ui.maxHpVal.innerText = isCrackedMode ? '∞' : maxHp;
+      ui.goldVal.innerText = isCrackedMode ? '∞' : Math.floor(gold);
+      ui.crystalVal.innerText = isCrackedMode ? '∞' : crystals;
+      ui.starVal.innerText = isCrackedMode ? '∞' : starParticles;
 
       // 僅更新防禦塔數量文字，不重建整個 parentElement.innerHTML
       const countContainer = ui.towerCountVal.parentElement;
@@ -2974,8 +3290,8 @@ window.saveGameToCloud = saveGameToCloud;
 
       ui.startBtn.classList.toggle('disabled-wave', waveInProgress);
 
-      if (ui.voidVal) ui.voidVal.innerText = voidShards;
-      if (ui.matVoidVal) ui.matVoidVal.innerText = voidShards;
+      if (ui.voidVal) ui.voidVal.innerText = isCrackedMode ? '∞' : voidShards;
+      if (ui.matVoidVal) ui.matVoidVal.innerText = isCrackedMode ? '∞' : voidShards;
 
       if (overdriveState === 'ready') {
         const odCost = getOverdriveCost();
@@ -3042,7 +3358,7 @@ window.saveGameToCloud = saveGameToCloud;
       shopContainer.innerHTML = '';
       Object.keys(TOWER_TYPES).forEach(key => {
         const t = TOWER_TYPES[key];
-        const isUnlocked = currentWave >= (t.reqWave || 0);
+        const isUnlocked = isCrackedMode || currentWave >= (t.reqWave || 0);
         const card = document.createElement('div');
         card.className = 'card';
         card.onclick = (e) => {
@@ -3064,10 +3380,10 @@ window.saveGameToCloud = saveGameToCloud;
 
     function startPlacement(type) {
       const reqW = TOWER_TYPES[type].reqWave || 0;
-      if (currentWave < reqW) return showToast(`🔒 【${TOWER_TYPES[type].name}】需達到第 ${reqW} 波方可解鎖！`, 'towerSkill');
+      if (!isCrackedMode && currentWave < reqW) return showToast(🔒 【${TOWER_TYPES[type].name}】需達到第 ${reqW} 波方可解鎖！, 'towerSkill');
       if (towers.length >= getMaxTowerCount()) return showToast(`防禦塔數量已達上限 (${getMaxTowerCount()}座)！`, 'towerSkill');
       if (type === 'gold' && towers.filter(t => t.type === 'gold').length >= getMaxGoldTowerCount()) return showToast(`點金之塔上限為 ${getMaxGoldTowerCount()} 座！`, 'towerSkill');
-      if (gold < TOWER_TYPES[type].cost) return showToast('金幣不足！', 'res');
+      if (!isCrackedMode && gold < TOWER_TYPES[type].cost) return showToast('金幣不足！', 'res');
       placingType = type; dragPos = { x: 500, y: 300 };
       
       const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -3090,7 +3406,7 @@ window.saveGameToCloud = saveGameToCloud;
       if (towers.length >= getMaxTowerCount()) { cancelPlacement(); return showToast(`防禦塔數量已達上限 (${MAX_TOWER_COUNT}座)！`, 'towerSkill'); }
       if (!isValidPlacement(dragPos.x, dragPos.y)) return showToast('該位置無效（不能重疊道路或其它塔）！', 'towerSkill');
       
-      gold -= TOWER_TYPES[placingType].cost; window.gold = gold;
+      if (!isCrackedMode) { gold -= TOWER_TYPES[placingType].cost; window.gold = gold; }
       let newTower = { 
         id: Date.now() + Math.random(), type: placingType, x: dragPos.x, y: dragPos.y, 
         dmgLv: 1, rngLv: 1, spdLv: 1, specLv: 1, cooldown: 0, angle: 0,
@@ -3256,9 +3572,9 @@ window.saveGameToCloud = saveGameToCloud;
       let lvProp = stat === 'spec' ? 'specLv' : `${stat}Lv`;
       let upgMult = Math.max(0.1, 1 - getAbyssMatrixBonus('upgCostReduce'));
       let cost = Math.floor(getUpgradeCost(baseMap[stat], rate, selectedTower[lvProp]) * upgMult);
-      if (gold >= cost) {
-        gold -= cost; window.gold = gold; selectedTower[lvProp]++;
-        
+      if (isCrackedMode || gold >= cost) {
+        if (!isCrackedMode) { gold -= cost; window.gold = gold; }
+        selectedTower[lvProp]++;
         syncActiveCheckpointIfNeeded();
         updateUI(); openTowerOverlay();
       } else showToast('金幣不足！', 'res');
@@ -3599,7 +3915,7 @@ window.saveGameToCloud = saveGameToCloud;
 
       Object.keys(activeSkills).forEach(key => {
         const s = activeSkills[key];
-        const isUnlocked = currentWave >= s.reqWave;
+        const isUnlocked = isCrackedMode || currentWave >= s.reqWave;
         const cdText = s.timer > 0 ? `(${s.timer.toFixed(1)}s)` : '';
         let meteorDmg = s.val + (s.valLv - 1) * 60;
         let revDur = ((s.val + (s.valLv - 1) * 0.25) * skillDurMult).toFixed(2);
@@ -3694,8 +4010,8 @@ window.saveGameToCloud = saveGameToCloud;
       const s = activeSkills[key];
       let curLv = type === 'val' ? s.valLv : s.cdLv;
       let reqCost = s.cost + curLv - 1;
-      if (crystals >= reqCost) {
-        crystals -= reqCost; window.crystals = crystals;
+      if (isCrackedMode || crystals >= reqCost) {
+        if (!isCrackedMode) { crystals -= reqCost; window.crystals = crystals; }
         if (type === 'val') { s.valLv++; showToast(`【${s.name}】數值效果已提升！`, 'res'); }
         else { s.cdLv++; showToast(`【${s.name}】冷卻時間已縮短！`, 'res'); }
         
@@ -3710,7 +4026,7 @@ window.saveGameToCloud = saveGameToCloud;
 
     function updateTechUI() {
       const techCrystalEl = document.getElementById('tech-modal-crystal-val');
-      if (techCrystalEl) techCrystalEl.innerText = crystals;
+      if (techCrystalEl) techCrystalEl.innerText = isCrackedMode ? '∞' : crystals;
       const container = document.getElementById('tech-list');
       if (!container) return;
       container.innerHTML = '';
@@ -3783,7 +4099,7 @@ window.saveGameToCloud = saveGameToCloud;
                   return;
                 }
                 const curCost = getTalentUpgradeCost(talents[key]);
-                if (talents[key].lv >= getTechMaxLevel() || crystals < curCost) {
+                if (talents[key].lv >= getTechMaxLevel() || (!isCrackedMode && crystals < curCost)) {
                 window._techHoldInterval = null;
                   return;
                }
@@ -3813,8 +4129,9 @@ window.saveGameToCloud = saveGameToCloud;
       t.max = currentMaxLv;
       const finalCost = getTalentUpgradeCost(t);
       if (t.lv >= currentMaxLv) return showToast(`該科技已達最高等級 (${currentMaxLv}級)！`, 'res');
-      if (crystals >= finalCost) {
-        crystals -= finalCost; window.crystals = crystals; t.lv++;
+      if (isCrackedMode || crystals >= finalCost) {
+        if (!isCrackedMode) { crystals -= finalCost; window.crystals = crystals; }
+        t.lv++;
         if (key === 'maxHpBonus') { hp += 25; window.hp = hp; }
         showToast(`成功升級【${t.name}】至 Lv.${t.lv}！`, 'res');
 
@@ -4775,9 +5092,9 @@ window.saveGameToCloud = saveGameToCloud;
           if (dist <= step) { e.x = target.x; e.y = target.y; e.pathIndex++; }
           else { e.x += (dx / dist) * step; e.y += (dy / dist) * step; }
         } else {
-          hp -= e.atk; window.hp = hp; waveTookDamage = true;
+          if (!isCrackedMode) { hp -= e.atk; window.hp = hp; waveTookDamage = true; }
           e.dead = true; enemies.splice(i, 1); updateUI();
-          if (hp <= 0) return triggerGameOver();
+          if (!isCrackedMode && hp <= 0) return triggerGameOver();
         }
       }
 
@@ -6486,7 +6803,9 @@ window.saveGameToCloud = saveGameToCloud;
         'abyss-matrix-modal',
         'active-buffs-modal',
         'game-guide-modal',
-        'guide-detail-modal'
+        'guide-detail-modal',
+        'cracked-wave-select-modal',
+        'invite-codes-admin-modal'
       ];
       return modalIds.some(id => isModalOpen(id));
     }
@@ -6652,6 +6971,17 @@ window.saveGameToCloud = saveGameToCloud;
         if (isModalOpen('game-guide-modal')) {
           e.preventDefault();
           switchModal('game-guide-modal', 'settings-modal');
+          return;
+        }
+        // （13）兩個彈窗的 Escape 返回判斷
+        if (isModalOpen('cracked-wave-select-modal')) {
+          e.preventDefault();
+          switchModal('cracked-wave-select-modal', 'settings-modal');
+          return;
+        }
+        if (isModalOpen('invite-codes-admin-modal')) {
+          e.preventDefault();
+          switchModal('invite-codes-admin-modal', 'settings-modal');
           return;
         }
       }
