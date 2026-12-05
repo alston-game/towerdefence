@@ -5256,22 +5256,31 @@ window.saveGameToCloud = saveGameToCloud;
           let maxTransferDist = Math.max(10, sp.towerRange * (1 - clampedProg) + 10 * clampedProg);
           let candidates = enemies.filter(en =>
             !en.dead &&
-             !en.teleportState &&
+            !en.teleportState &&
             Math.hypot(en.x - curBallX, en.y - curBallY) <= maxTransferDist
-         );
+          );
 
           if (candidates.length > 0) {
             candidates.sort((a, b) =>
               Math.hypot(a.x - curBallX, a.y - curBallY) - Math.hypot(b.x - curBallX, b.y - curBallY)
             );
             sp.target = candidates[0];
-            // 將剩餘軌跡的起點重設為當前黑洞位置，避免視覺瞬移
+
+            // 1. 保留轉移當下的拋物線視覺高度，避免 progress 歸零時垂直掉回地面
+            let currentLiftY = Math.sin(clampedProg * Math.PI) * sp.arcHeight;
+            sp.startLiftY = (sp.startLiftY || 0) * (1 - clampedProg) + currentLiftY;
+
+            // 2. 將剩餘軌跡的起點與終點重設為當前黑洞位置與新目標位置
             sp.startX = curBallX;
             sp.startY = curBallY;
             sp.lastX = sp.target.x;
             sp.lastY = sp.target.y;
-            sp.arcHeight = sp.arcHeight * Math.max(0.2, 1 - clampedProg);
-            sp.duration = Math.max(0.12, sp.duration * (1 - clampedProg));
+
+            // 3. 依據到新目標的實際距離重算飛行時間與新弧高（等速飛行，消除遠距離閃現感）
+            let newDist = Math.hypot(sp.lastX - sp.startX, sp.lastY - sp.startY);
+            const flightSpeed = 240; // 每秒飛行像素速度
+            sp.duration = Math.max(0.18, newDist / flightSpeed);
+            sp.arcHeight = Math.max(18, newDist * 0.35);
             sp.progress = 0;
           } else {
             sp.target = null; // 沒有符合距離的敵人，不再轉移，直接落向原落點後消失
@@ -6218,10 +6227,12 @@ window.saveGameToCloud = saveGameToCloud;
       
       singularityProjectiles.forEach(sp => {
         let t = Math.min(1, sp.progress);
-        let heightOffset = Math.sin(t * Math.PI) * sp.arcHeight;
+        // 加上轉移前殘留高度 (sp.startLiftY) 的線性衰減，讓球體從原本的空中高度平滑過渡，不會瞬間掉回地面
+        let heightOffset = Math.sin(t * Math.PI) * sp.arcHeight + (sp.startLiftY || 0) * (1 - t);
         let gx = sp.startX + (sp.lastX - sp.startX) * t;
         let gy = sp.startY + (sp.lastY - sp.startY) * t;
-        let scale = 1.0 + Math.sin(t * Math.PI) * 0.25;
+        // 縮放比例也同步反映高度，避免轉移瞬間球體突然變小
+        let scale = 1.0 + (heightOffset / Math.max(20, sp.arcHeight + (sp.startLiftY || 0))) * 0.25;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
         ctx.beginPath(); ctx.ellipse(gx, gy, 7, 3.5, 0, 0, Math.PI * 2); ctx.fill();
         drawSingularityEnergyBall(ctx, gx, gy - heightOffset, 8.5, scale);
