@@ -3961,6 +3961,7 @@
           freezeEffectiveness: 1.0 - freezeReduce,
           paralyzeEffectiveness: 1.0 - paralyzeReduce,
           knockbackEffectiveness: 1.0 - kbReduce,
+          reversalEffectiveness: 1.0 - reversalReduce,
           shockTimer: 0, shockInterval: shockCdSec, shockRadius: Math.min(110, 50 + Math.floor((currentWave - 10) / 5) * 8), beamTimer: 0, stopTimer: 0, isEnraged: false,
           isAbyssBoss: isAbyss, abyssCycleTimer: isAbyss ? 4.0 : 0, abyssAbsorbTimer: 0, abyssPauseTimer: 0
         });
@@ -5313,6 +5314,7 @@
         if (freezeReduce > 0) traitTexts.push(`冰凍效果減免: ${Math.round(freezeReduce * 100)}%`);
         if (paralyzeReduce > 0) traitTexts.push(`麻痺時間減免: ${Math.round(paralyzeReduce * 100)}%`);
         if (kbReduce > 0) traitTexts.push(`擊退距離減免: ${Math.round(kbReduce * 100)}%`);
+        if (reversalReduce > 0) traitTexts.push(`時空逆流時間減免: ${Math.round(reversalReduce * 100)}%`);
         if (boss.isEnraged) {
           let incRate = currentWave >= 90 ? 30 : (currentWave >= 75 ? 25 : (currentWave >= 60 ? 20 : 15));
           traitTexts.push(`🔥 狂暴中 (速度 +${incRate}%)`);
