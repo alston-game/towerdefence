@@ -601,15 +601,15 @@
         <div id="tu-base-upgrades">
           <div class="upg-row">
             <span>攻擊: <b id="tu-dmg-val" style="color:var(--cyan);">0</b> (Lv.<span id="tu-dmg-lv">1</span>)</span>
-            <button class="btn" id="tu-dmg-btn" onclick="upgradeTowerStat('dmg')" style="padding:4px 8px; font-size:11px;">+10% 💰<span id="tu-dmg-cost">50</span></button>
+            <button class="btn" id="tu-dmg-btn" style="padding:4px 8px; font-size:11px;">+10% 💰<span id="tu-dmg-cost">50</span></button>
           </div>
           <div class="upg-row">
             <span>射程: <b id="tu-rng-val" style="color:var(--cyan);">0</b> (Lv.<span id="tu-rng-lv">1</span>)</span>
-            <button class="btn" id="tu-rng-btn" onclick="upgradeTowerStat('rng')" style="padding:4px 8px; font-size:11px;">+5% 💰<span id="tu-rng-cost">40</span></button>
+            <button class="btn" id="tu-rng-btn" style="padding:4px 8px; font-size:11px;">+5% 💰<span id="tu-rng-cost">40</span></button>
           </div>
           <div class="upg-row">
             <span>攻速: <b id="tu-spd-val" style="color:var(--cyan);">0</b> (Lv.<span id="tu-spd-lv">1</span>)</span>
-            <button class="btn" id="tu-spd-btn" onclick="upgradeTowerStat('spd')" style="padding:4px 8px; font-size:11px;">+5% 💰<span id="tu-spd-cost">60</span></button>
+            <button class="btn" id="tu-spd-btn" style="padding:4px 8px; font-size:11px;">+5% 💰<span id="tu-spd-cost">60</span></button>
           </div>
         </div>
         <div id="tu-inferno-mode-container" style="display:none; margin-bottom:8px; border-top:1px dashed var(--border-color); padding-top:6px;">
@@ -621,7 +621,7 @@
             <span id="tu-spec-label" style="color:var(--yellow);">專屬天賦:</span>
             <div style="font-size:10px; color:var(--cyan);" id="tu-spec-val">效果: 0</div>
           </div>
-          <button class="btn" id="tu-spec-btn" onclick="upgradeTowerStat('spec')" style="padding:4px 8px; font-size:11px; background:var(--purple); color:#000;">升級 💰<span id="tu-spec-cost">100</span></button>
+          <button class="btn" id="tu-spec-btn" style="padding:4px 8px; font-size:11px; background:var(--purple); color:#000;">升級 💰<span id="tu-spec-cost">100</span></button>
         </div>
         <button class="btn btn-danger" id="tu-sell-btn" onclick="sellTower()" style="width:100%; margin-top:8px; padding:6px; font-size:11px;">出售防禦塔 (+💰<span id="tu-sell-val">0</span>)</button>
       </div>
@@ -681,7 +681,10 @@
           <div class="grid-shop" id="tower-shop"></div>
         </div>
         <div class="panel">
-          <div class="panel-title">⚡ 主動技能 (隨時皆可釋放與升級)</div>
+          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+            <span>⚡ 主動技能 (隨時皆可釋放與升級)</span>
+            <button id="reset-skills-cracked-btn" onclick="resetCrackedSection('skills')" title="重置主動技能等級" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:22px; height:22px; align-items:center; justify-content:center; cursor:pointer; font-size:13px;">↺</button>
+          </div>
           <div class="grid-shop" id="skills-list" style="grid-template-columns: 1fr 1fr;"></div>
         </div>
       </div>
@@ -936,6 +939,7 @@
         <div style="background:var(--card-bg); border:1px solid var(--purple); padding:4px 10px; border-radius:20px; font-size:13px; font-weight:bold; color:var(--cyan);">
           💎 <span id="tech-modal-crystal-val">0</span>
         </div>
+        <button id="reset-tech-cracked-btn" onclick="resetCrackedSection('tech')" title="重置全局科技" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:28px; height:28px; align-items:center; justify-content:center; cursor:pointer; font-size:15px;">↺</button>
       </div>
       <div id="tech-list" style="display:flex; flex-direction:column; gap:10px;"></div>
       <button class="btn" onclick="document.getElementById('tech-modal').style.display='none'" style="margin-top:15px; width:100%;">關閉 [Esc]</button>
@@ -954,6 +958,7 @@
           <div style="background:var(--card-bg); border:1px solid var(--yellow); padding:3px 9px; border-radius:20px; font-size:12px; font-weight:bold; color:var(--yellow);">
             🌟 <span id="matrix-particle-val">0</span>
           </div>
+          <button id="reset-abyss-cracked-btn" onclick="resetCrackedSection('abyss')" title="重置深淵矩陣" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:28px; height:28px; align-items:center; justify-content:center; cursor:pointer; font-size:15px;">↺</button>
         </div>
       </div>
       <div id="abyss-hex-viewport" style="position: relative; width: 100%; height: 390px; background: #07060b; border: 1px solid #5a189a; border-radius: 8px; overflow: hidden; cursor: grab; touch-action: none;">
@@ -1061,48 +1066,92 @@
 
     window.auth = auth;
 
-    // 🔥 修正 1：確保直接抓取當前遊戲最新進度並完整寫入 Firestore
-    async function saveGameToCloud(user) {
-      if (!user || window.isCrackedMode) return;
+    let lastCloudSaveTimestamp = 0;
+    let pendingCloudSaveTimer = null;
+
+    async function executeCloudWrite(user) {
+      if (!user) return;
+      lastCloudSaveTimestamp = Date.now();
       try {
-        // 若戰鬥進行中，僅儲存已通關的上一波次；若在整備期則儲存當前波次
-        const waveToSave = window.waveInProgress ? Math.max(0, (window.currentWave || 0) - 1) : (window.currentWave || 0);
         const talentsObj = window.talents || {};
         const skillsObj = window.activeSkills || {};
-    
-        const saveData = {
-          playerName: window.playerName || user.displayName || "玩家",
-          lastNameChangeTime: window.lastNameChangeTime || 0, // 👈 新增這一行：記錄上次修改名稱的時間戳記
-          photoURL: user.photoURL || "",
-          currentWave: waveToSave,
-          hp: window.hp ?? 100,
-          gold: window.gold ?? 300,
-          crystals: window.crystals ?? 0,
-          starParticles: window.starParticles ?? 0,
-          stats: window.stats || { totalKills: 0, totalDamage: 0, totalGoldEarned: 300 },
-          gameSettings: window.gameSettings || {},
-          unlockedAchievements: Array.from(window.unlockedAchievements || []),
-          claimedAchievements: Array.from(window.claimedAchievements || []),
-          newAchievementAlerts: Array.from(window.newAchievementAlerts || []),
-          talents: Object.keys(talentsObj).reduce((a, k) => (a[k] = talentsObj[k].lv, a), {}),
-          activeSkills: Object.keys(skillsObj).reduce((a, k) => (a[k] = { valLv: skillsObj[k].valLv, cdLv: skillsObj[k].cdLv, timer: skillsObj[k].timer }, a), {}),
-          towers: (window.towers || []).map(t => ({
-            type: t.type, x: t.x, y: t.y, dmgLv: t.dmgLv, rngLv: t.rngLv, spdLv: t.spdLv, specLv: t.specLv,
-            totalDamageDealt: t.totalDamageDealt || 0, totalGoldEarned: t.totalGoldEarned || 0, isPromoted: !!t.isPromoted, infernoMode: t.infernoMode || 1
-          })),
-          savedCheckpointsMap: window.savedCheckpointsMap || {},
-          seenEnemyTypes: Array.from(window.seenEnemyTypes || []),
-          unlockedCodexEnemies: Array.from(window.unlockedCodexEnemies || []),
-          newCodexAlerts: Array.from(window.newCodexAlerts || []),
-          lastUpdated: new Date(),
-          voidShards: window.voidShards ?? 0,
-          purchasedAbyssNodes: Array.from(window.purchasedAbyssNodes || [])
-        };
+        const towersArr = (window.towers || []).map(t => ({
+          type: t.type, x: t.x, y: t.y, dmgLv: t.dmgLv, rngLv: t.rngLv, spdLv: t.spdLv, specLv: t.specLv,
+          totalDamageDealt: t.totalDamageDealt || 0, totalGoldEarned: t.totalGoldEarned || 0, isPromoted: !!t.isPromoted, infernoMode: t.infernoMode || 1
+        }));
+        const talentsMap = Object.keys(talentsObj).reduce((a, k) => (a[k] = talentsObj[k].lv, a), {});
+        const skillsMap = Object.keys(skillsObj).reduce((a, k) => (a[k] = { valLv: skillsObj[k].valLv, cdLv: skillsObj[k].cdLv, timer: skillsObj[k].timer || 0 }, a), {});
+        const abyssArr = Array.from(window.purchasedAbyssNodes || []);
 
-        await setDoc(doc(db, "users", user.uid), saveData, { merge: true });
-        console.log(`☁️ 雲端進度儲存成功！(波次: ${waveToSave}, 金幣: ${saveData.gold})`);
+        if (window.isCrackedMode) {
+          // 破解版模式：僅儲存指定的 4 類數據至 crackedSaveData，絕不覆蓋正常版進度
+          const crackedPayload = {
+            crackedSaveData: {
+              towers: towersArr,
+              talents: talentsMap,
+              activeSkills: skillsMap,
+              purchasedAbyssNodes: abyssArr,
+              lastUpdated: new Date()
+            }
+         };
+         await setDoc(doc(db, "users", user.uid), crackedPayload, { merge: true });
+          console.log("🔓 破解版數據已儲存至雲端");
+        } else {
+          // 正常版模式
+          const waveToSave = window.waveInProgress ? Math.max(0, (window.currentWave || 0) - 1) : (window.currentWave || 0);
+          const saveData = {
+            playerName: window.playerName || user.displayName || "玩家",
+            lastNameChangeTime: window.lastNameChangeTime || 0,
+            photoURL: user.photoURL || "",
+            currentWave: waveToSave,
+            hp: window.hp ?? 100,
+            gold: window.gold ?? 300,
+            crystals: window.crystals ?? 0,
+            starParticles: window.starParticles ?? 0,
+            stats: window.stats || { totalKills: 0, totalDamage: 0, totalGoldEarned: 300 },
+            gameSettings: window.gameSettings || {},
+            unlockedAchievements: Array.from(window.unlockedAchievements || []),
+            claimedAchievements: Array.from(window.claimedAchievements || []),
+            newAchievementAlerts: Array.from(window.newAchievementAlerts || []),
+            talents: talentsMap,
+            activeSkills: skillsMap,
+            towers: towersArr,
+            savedCheckpointsMap: window.savedCheckpointsMap || {},
+            seenEnemyTypes: Array.from(window.seenEnemyTypes || []),
+            unlockedCodexEnemies: Array.from(window.unlockedCodexEnemies || []),
+            newCodexAlerts: Array.from(window.newCodexAlerts || []),
+            lastUpdated: new Date(),
+            voidShards: window.voidShards ?? 0,
+            purchasedAbyssNodes: abyssArr
+          };
+          await setDoc(doc(db, "users", user.uid), saveData, { merge: true });
+          console.log(`☁️ 雲端進度儲存成功！(波次: ${waveToSave}, 金幣: ${saveData.gold})`);
+        }
       } catch (e) {
         console.error("雲端存檔失敗：", e);
+      }
+    }
+
+    function saveGameToCloud(user) {
+      if (!user) return;
+      const now = Date.now();
+      const elapsed = now - lastCloudSaveTimestamp;
+
+      // 距離上次儲存已超過 0.5 秒 -> 立即儲存
+      if (elapsed >= 500) {
+        if (pendingCloudSaveTimer) {
+          clearTimeout(pendingCloudSaveTimer);
+          pendingCloudSaveTimer = null;
+        }
+        return executeCloudWrite(user);
+      }
+
+      // 若在 0.5 秒內又有動作，且尚未排程延遲儲存 -> 排程在距離上次儲存滿 0.5 秒時執行一次
+      if (!pendingCloudSaveTimer) {
+        pendingCloudSaveTimer = setTimeout(() => {
+          pendingCloudSaveTimer = null;
+          executeCloudWrite(window.currentUser || user);
+        }, 500 - elapsed);
       }
     }
     window.saveGameToCloud = saveGameToCloud;
@@ -1116,6 +1165,7 @@
         if (docSnap.exists()) {
           // 情況 A：既有帳號 -> 直接載入雲端進度
           const data = docSnap.data();
+          window.cloudCrackedData = data.crackedSaveData || null;
           window.boundInviteCode = data.boundInviteCode || null;
           if (data.playerName) {
             window.playerName = data.playerName;
@@ -1445,6 +1495,7 @@
     async function toggleCrackedMode() {
       if (!window.currentUser) return;
       if (!isCrackedMode) {
+        // 切換前先將正常版最新狀態寫入雲端與本地備份
         if (typeof window.saveGameToCloud === 'function') {
           await window.saveGameToCloud(window.currentUser);
         }
@@ -1455,15 +1506,15 @@
         window.isCrackedMode = true;
         resetToDefaultNewGame();
 
-        updateAuthUI();
-        updateSettingsUI();
-        updateUI();
-        updateSkillUI();
-        updateTechUI();
-        updateTowerShopUI();
+        // 只有開啟破解版時才載入雲端的破解版數據（防禦塔等級與佈局、全局科技、深淵矩陣、主動技能等級）
+        if (window.cloudCrackedData) loadSnapshotState(window.cloudCrackedData);
+
+        updateAuthUI(); updateSettingsUI(); updateUI();
+        updateSkillUI(); updateTechUI(); updateTowerShopUI();
         renderAbyssMatrix();
-        showToast('🔓 已進入破解版模式！（全資源 ∞、無波次限制、不儲存雲端）', 'res');
+        showToast('🔓 已進入破解版模式！（已載入破解版雲端配置）', 'res');
       } else {
+        // 離開破解版前，若還有排程中的破解版存檔先立即寫入
         isCrackedMode = false;
         window.isCrackedMode = false;
         if (normalProgressBackup) {
@@ -1472,15 +1523,47 @@
         } else if (typeof window.loadGameFromCloud === 'function') {
           await window.loadGameFromCloud(window.currentUser);
         }
-        updateAuthUI();
-        updateSettingsUI();
-        updateUI();
-        updateSkillUI();
-        updateTechUI();
-        updateTowerShopUI();
+        updateAuthUI(); updateSettingsUI(); updateUI();
+        updateSkillUI(); updateTechUI(); updateTowerShopUI();
         renderAbyssMatrix();
         showToast('🔙 已回到正常版並載入原進度！', 'res');
       }
+    }
+
+    function resetCrackedSection(section) {
+      if (!isCrackedMode) return;
+      if (section === 'tech') {
+        const dynamicMax = getTechMaxLevel();
+        Object.keys(talents).forEach(k => {
+          talents[k].lv = 0;
+          talents[k].max = dynamicMax;
+        });
+        maxHp = 100; hp = maxHp; window.hp = hp;
+        updateTechUI(); updateUI();
+        showToast('↺ 全局科技已重置為初始等級！', 'res');
+      } else if (section === 'abyss') {
+        purchasedAbyssNodes.clear();
+        window.purchasedAbyssNodes = purchasedAbyssNodes;
+        rebuildAbyssBonusCache();
+        const dynamicMax = getTechMaxLevel();
+        Object.keys(talents).forEach(k => {
+          talents[k].max = dynamicMax;
+          if (talents[k].lv > dynamicMax) talents[k].lv = dynamicMax;
+        });
+        renderAbyssMatrix();
+        updateTechUI(); updateSkillUI(); updateUI();
+        if (selectedTower) openTowerOverlay();
+        showToast('↺ 深淵矩陣已重置為初始狀態！', 'res');
+      } else if (section === 'skills') {
+        Object.keys(activeSkills).forEach(k => {
+          activeSkills[k].valLv = 1;
+          activeSkills[k].cdLv = 1;
+          activeSkills[k].timer = 0;
+        });
+        updateSkillUI();
+        showToast('↺ 主動技能已重置為 Lv.1！', 'res');
+      }
+      syncActiveCheckpointIfNeeded();
     }
 
     function confirmCrackedWaveJump() {
@@ -1614,7 +1697,7 @@
       { id: 'L3_7',  q: 0, r: 2,   name: '防禦塔基礎攻擊 +15%', cost: 4, type: 'baseAtk', val: 0.15 },
       { id: 'L3_8',  q: -1, r: 2,  name: '全局科技解放等級 +10', cost: 10, type: 'techCapBonus', val: 10 },
       { id: 'L3_9',  q: -2, r: 2,  name: '超能過載時間 +1.5秒', cost: 4, type: 'overdriveDur', val: 1.5 },
-      { id: 'L3_10', q: -2, r: 1,  name: '星核微粒獲取 +15%', cost: 5, type: 'particleGain', val: 0.15 },
+      { id: 'L3_10', q: -2, r: 1,  name: '星核微粒獲取 +20%', cost: 5, type: 'particleGain', val: 0.20 },
       { id: 'L3_11', q: -2, r: 0,  name: '升級塔金幣 -10%', cost: 4, type: 'upgCostReduce', val: 0.10 },
       { id: 'L3_12', q: -1, r: -1, name: '防禦塔射程 +5%', cost: 5, type: 'range', val: 0.05 },
 
@@ -1623,7 +1706,7 @@
       { id: 'L4_2',  q: 1, r: -3,  name: '全局科技解放等級 +10', cost: 10, type: 'techCapBonus', val: 10 },
       { id: 'L4_3',  q: 2, r: -3,  name: '點金之塔產金量 +100%', cost: 6, type: 'goldTowerProd', val: 1.00 },
       { id: 'L4_4',  q: 3, r: -3,  name: '防禦塔癱瘓時間 -15%', cost: 5, type: 'stunReduce', val: 0.15 },
-      { id: 'L4_5',  q: 3, r: -2,  name: '星核微粒獲取 +20%', cost: 6, type: 'particleGain', val: 0.20 },
+      { id: 'L4_5',  q: 3, r: -2,  name: '星核微粒獲取 +25%', cost: 6, type: 'particleGain', val: 0.25 },
       { id: 'L4_6',  q: 3, r: -1,  name: '虛空原晶獲取量 +1', cost: 6, type: 'voidShardBonus', val: 1 },
       { id: 'L4_7',  q: 3, r: 0,   name: '主動技能時間 +15%', cost: 5, type: 'skillDur', val: 0.15 },
       { id: 'L4_8',  q: 2, r: 1,   name: '防禦塔射程 +10%', cost: 6, type: 'range', val: 0.10 },
@@ -2403,6 +2486,7 @@
               window.isCrackedMode = false;
               normalProgressBackup = null;
               window.boundInviteCode = null;
+              window.cloudCrackedData = null;
               playerName = "訪客";
               window.playerName = playerName;
               resetToDefaultNewGame();
@@ -2924,7 +3008,7 @@
         warlock: ['★ 巫師', '特色：生命值稍高、移動速度慢。\n技能【復生】：每6秒停下1秒施法復活死亡敵人(Boss除外)。'],
         general: ['★★ 將軍', '特色：生命值很高、移動速度稍快。\n抗性：降低所有負面狀態效果 20%。\n技能【疾行軍令】：每6秒使範圍60px內敵人移速加快25%，持續3秒。'],
         mage: ['★★ 法師', '特色：生命值高、移動速度很慢。\n抗性：降低所有負面狀態效果 20%。\n技能【烈焰火球】：每8秒向最近的防禦塔發射火球，使範圍40px內防禦塔癱瘓4秒。'],
-        archmage: ['★★ 大魔導師', '特色：生命值高、移動速度慢。\n抗性：降低所有負面狀態效果 20%。\n技能【星陣躍遷】：每9秒繪製五芒星陣法，使陣內友軍向前傳送120px。'],
+        archmage: ['★★ 大魔導師', '特色：生命值高、移動速度慢。\n抗性：降低所有負面狀態效果 20%。\n技能【星陣躍遷】：每9秒繪製五芒星陣法，使陣內友軍向前傳送150px。'],
         sage: ['★★★ 賢者', '特色：生命值很高、移動速度稍慢。\n抗性：降低所有負面狀態效果 40%、降低所受到的傷害 20%。\n技能【聖輝光盾】：每8秒召喚範圍65px、持續3秒金色光盾，使範圍內敵人免疫所有傷害與負面狀態。'],
         thunder_lord: ['★★★ 雷霆領主', '特色：生命值高、移動速度快。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【天罰雷擊】：每3秒降下兩道雷霆，使其癱瘓2秒並解除增益效果。'],
         abyss_boss: ['🌌 深淵 BOSS', '特色：深淵降臨的終極霸主，擁有極高生命值與全負面抗性。\n技能【虛空旋渦】：每7.5秒開啟持續3秒的黑色旋渦，免疫所有傷害並將受到傷害的40%轉化為自身治療。\n技能【深淵衝擊波】：旋渦結束時釋放全場衝擊波，使全場防禦塔癱瘓4秒。\n技能【深淵狂暴】：生命值低於25%時觸發，移動速度提升30%。']
@@ -3318,6 +3402,14 @@
         ui.odLightning.style.display = 'none';
         ui.odGreen.style.width = `${p}%`;
       }
+
+      const resetTechBtn = document.getElementById('reset-tech-cracked-btn');
+      const resetAbyssBtn = document.getElementById('reset-abyss-cracked-btn');
+      const resetSkillsBtn = document.getElementById('reset-skills-cracked-btn');
+      const btnDisplay = isCrackedMode ? 'inline-flex' : 'none';
+      if (resetTechBtn) resetTechBtn.style.display = btnDisplay;
+      if (resetAbyssBtn) resetAbyssBtn.style.display = btnDisplay;
+      if (resetSkillsBtn) resetSkillsBtn.style.display = btnDisplay;
     }
 
     function isValidPlacement(x, y) {
@@ -3647,7 +3739,7 @@
         atkSpeedStr = `${Math.floor(atk)}/1s`;
         moveSpeedPxStr = `30px/1s`;
         resistances = '所有負面狀態效果降低 20%';
-        skills = '【星陣躍遷】每 9 秒繪製範圍 50px 的五芒星陣發，使陣內其他敵人向前傳送 120px';
+        skills = '【星陣躍遷】每 9 秒繪製範圍 50px 的五芒星陣發，使陣內其他敵人向前傳送 150px';
       } else if (type === 'sage') {
         hp = (baseHp * 3) * 4; // 0號坦克的4倍
         atk = baseAtk * 1.8;
@@ -3932,6 +4024,7 @@
         
         const card = document.createElement('div');
         card.className = 'card';
+        // 在 updateSkillUI() 中，將卡片內部的兩顆按鈕加上 class 並移除原本的 onclick：
         card.innerHTML = `
           <div class="skill-info-icon" onclick="event.stopPropagation(); toggleSkillBubble('${key}', this)" title="技能詳情">❗️</div>
           <div class="skill-bubble-popover" id="skill-bubble-${key}" onclick="event.stopPropagation(); this.style.display='none';">
@@ -3942,9 +4035,49 @@
           <div class="card-stats">${infoVal} | CD: ${actualCd.toFixed(1)}s</div>
           <button class="btn btn-primary" style="padding:3px 6px; font-size:10px; width:100%; margin-bottom:4px;" onclick="useSkill('${key}')">施放</button>
           <div style="display:flex; gap:4px;">
-            <button class="btn" style="padding:2px 4px; font-size:9px; background:var(--purple); color:#000; flex:1;" onclick="upgradeSkill('${key}', 'val')">+${valLabel} (Lv.${s.valLv}) 💎${s.cost + s.valLv - 1}</button>
-            <button class="btn" style="padding:2px 4px; font-size:9px; background:var(--cyan); color:#000; flex:1;" onclick="upgradeSkill('${key}', 'cd')">-CD (Lv.${s.cdLv}) 💎${s.cost + s.cdLv - 1}</button>
+            <button class="btn skill-upg-val-btn" style="padding:2px 4px; font-size:9px; background:var(--purple); color:#000; flex:1; user-select:none;">+${valLabel} (Lv.${s.valLv}) 💎${s.cost + s.valLv - 1}</button>
+            <button class="btn skill-upg-cd-btn" style="padding:2px 4px; font-size:9px; background:var(--cyan); color:#000; flex:1; user-select:none;">-CD (Lv.${s.cdLv}) 💎${s.cost + s.cdLv - 1}</button>
           </div>`;
+
+        // 在 card.innerHTML 之後加入長按綁定輔助函式：
+        const bindSkillHold = (btnEl, upgType) => {
+          if (!btnEl) return;
+          btnEl.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!isCrackedMode && currentWave < s.reqWave) return;
+            if (window._skillHoldInterval) { clearTimeout(window._skillHoldInterval); window._skillHoldInterval = null; }
+            const targetId = `${key}_${upgType}`;
+            window._skillHoldTarget = targetId;
+            const holdStartTime = performance.now();
+            upgradeSkill(key, upgType);
+
+            const scheduleNextSkillUpgrade = () => {
+              const elapsedSec = (performance.now() - holdStartTime) / 1000;
+              // 0s 時 500ms，2.5s 時達最短 100ms (0.1秒)
+              const currentDelay = Math.max(100, Math.round(500 - 400 * Math.min(1, elapsedSec / 2.5)));
+              window._skillHoldInterval = setTimeout(() => {
+                if (window._skillHoldTarget !== targetId) {
+                  window._skillHoldInterval = null;
+                  return;
+                }
+                const curSkill = activeSkills[key];
+                const curLv = upgType === 'val' ? curSkill.valLv : curSkill.cdLv;
+                const reqCost = curSkill.cost + curLv - 1;
+                if (!isCrackedMode && crystals < reqCost) {
+                  window._skillHoldInterval = null;
+                  return;
+                }
+                upgradeSkill(key, upgType);
+               scheduleNextSkillUpgrade();
+               }, currentDelay);
+            };
+            scheduleNextSkillUpgrade();
+          });
+        };
+        bindSkillHold(card.querySelector('.skill-upg-val-btn'), 'val');
+        bindSkillHold(card.querySelector('.skill-upg-cd-btn'), 'cd');
+        
         if (!isUnlocked) {
           const lockOverlay = document.createElement('div');
           lockOverlay.className = 'skill-lock-overlay'; lockOverlay.innerHTML = `🔒 第 ${s.reqWave} 波解鎖`;
@@ -4090,8 +4223,8 @@
 
             const scheduleNextUpgrade = () => {
               const elapsedSec = (performance.now() - holdStartTime) / 1000;
-              // 0 秒時 500ms，線性縮短至 2 秒時 200ms，之後維持 200ms
-              const currentDelay = Math.max(200, Math.round(500 - 300 * Math.min(1, elapsedSec / 2)));
+              // 0 秒時 500ms，線性縮短至 2.5 秒時 100ms，之後維持 100ms
+              const currentDelay = Math.max(100, Math.round(500 - 400 * Math.min(1, elapsedSec / 2.5)));
 
               window._techHoldInterval = setTimeout(() => {
                 const modalEl = document.getElementById('tech-modal');
@@ -5772,7 +5905,7 @@
                 // 最大生命值愈高飛行距離愈短（介於 50px ~ 100px 之間）
                 let hpRatio = Math.min(1, en.maxHp / Math.max(1, curMaxEnemyHp));
                 let flyHeight = Math.round(100 - 50 * hpRatio);
-                let dest = advanceAlongPath(en.x, en.y, en.pathIndex, 120);
+                let dest = advanceAlongPath(en.x, en.y, en.pathIndex, 150);
                 en.teleportState = {
                   phase: 'ascend',
                   timer: 0,
@@ -6586,15 +6719,62 @@
       }
 
       updateTowerShopUI();
-      const stopGlobalTechHold = () => {
-        if (window._techHoldInterval) {
-          clearTimeout(window._techHoldInterval)
-          window._techHoldInterval = null;
-        }
+      // 1. 擴充全域放開事件（替換原本的 stopGlobalTechHold）：
+      const stopAllHoldTimers = () => {
+        if (window._techHoldInterval) { clearTimeout(window._techHoldInterval); window._techHoldInterval = null; }
         window._techHoldKey = null;
+        if (window._towerHoldInterval) { clearTimeout(window._towerHoldInterval); window._towerHoldInterval = null; }
+        window._towerHoldStat = null;
+        if (window._skillHoldInterval) { clearTimeout(window._skillHoldInterval); window._skillHoldInterval = null; }
+        window._skillHoldTarget = null;
       };
-      window.addEventListener('pointerup', stopGlobalTechHold);
-      window.addEventListener('pointercancel', stopGlobalTechHold);
+      window.addEventListener('pointerup', stopAllHoldTimers);
+      window.addEventListener('pointercancel', stopAllHoldTimers);
+
+      // 2. 在 window.onload 內新增防禦塔升級按鈕長按綁定：
+      ['dmg', 'rng', 'spd', 'spec'].forEach(stat => {
+        const btn = document.getElementById(`tu-${stat}-btn`);
+        if (!btn) return;
+        btn.style.userSelect = 'none';
+        btn.style.webkitUserSelect = 'none';
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          if (btn.disabled || !selectedTower) return;
+          if (window._towerHoldInterval) { clearTimeout(window._towerHoldInterval); window._towerHoldInterval = null; }
+          window._towerHoldStat = stat;
+          const holdStartTime = performance.now();
+          upgradeTowerStat(stat);
+
+          const scheduleNextTowerUpgrade = () => {
+            const elapsedSec = (performance.now() - holdStartTime) / 1000;
+            // 0s 時 500ms，3s 時達最短 50ms (0.05秒)
+           const currentDelay = Math.max(50, Math.round(500 - 450 * Math.min(1, elapsedSec / 3.0)));
+            window._towerHoldInterval = setTimeout(() => {
+              const overlay = document.getElementById('tower-upgrade-overlay');
+              if (!overlay || overlay.style.display === 'none' || !selectedTower || window._towerHoldStat !== stat) {
+                window._towerHoldInterval = null;
+                return;
+              }
+              if (selectedTower.type !== 'gold' && selectedTower.disableTimer > 0) {
+                window._towerHoldInterval = null;
+                return;
+              }
+              let rate = stat === 'spec' ? getTowerSpecRate(selectedTower.type) : 1.5;
+              let baseMap = { dmg: 50, rng: 40, spd: 60, spec: 100 };
+              let lvProp = stat === 'spec' ? 'specLv' : `${stat}Lv`;
+              let upgMult = Math.max(0.1, 1 - getAbyssMatrixBonus('upgCostReduce'));
+              let nextCost = Math.floor(getUpgradeCost(baseMap[stat], rate, selectedTower[lvProp]) * upgMult);
+              if (!isCrackedMode && gold < nextCost) {
+                window._towerHoldInterval = null;
+                return;
+              }
+              upgradeTowerStat(stat);
+              scheduleNextTowerUpgrade();
+            }, currentDelay);
+          };
+          scheduleNextTowerUpgrade();
+        });
+      });
       window.addEventListener('pointerdown', () => startBgmLoop(), { once: true });
       window.addEventListener('keydown', () => startBgmLoop(), { once: true });
 
