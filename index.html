@@ -2145,6 +2145,7 @@
         hammerImpact: 'tower', gearRotate: 'tower', infernoPromote: 'tower',
         repairHammer: 'tower', overchargeReady: 'tower',
         singularityAttach: 'tower', spaceSlash: 'tower',
+        metalClang: 'tower', iceShatter: 'tower',
         teleport: 'enemy', resurrect: 'enemy', fireballExplode: 'enemy',
         portalAscend: 'enemy', portalDescend: 'enemy',
         light_shield_cast: 'enemy', thunder_strike: 'enemy',
@@ -2245,6 +2246,27 @@
             gain.gain.setValueAtTime(0.16 * vol, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
             osc.start(now); osc.stop(now + 0.15);
+          },
+          metalClang: () => {
+            // 高頻金屬共鳴雙音（模擬螺絲/扳手/鐵塊敲擊金屬）
+            [1180, 1790, 2650].forEach((freq, idx) => {
+              let o = audioCtx.createOscillator(), g = audioCtx.createGain();
+              o.type = idx === 0 ? 'triangle' : 'sine';
+              o.frequency.setValueAtTime(freq + (Math.random() - 0.5) * 140, now);
+              o.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.14);
+              g.gain.setValueAtTime((0.11 / (idx + 1)) * vol, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+              o.connect(g); g.connect(audioCtx.destination);
+              o.start(now); o.stop(now + 0.16);
+            });
+          },
+          iceShatter: () => {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1400, now);
+            osc.frequency.exponentialRampToValueAtTime(520, now + 0.12);
+            gain.gain.setValueAtTime(0.1 * vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.start(now); osc.stop(now + 0.13);
           }
         };
         if (soundProfiles[type]) soundProfiles[type]();
@@ -3505,7 +3527,7 @@
         dmgLv: 1, rngLv: 1, spdLv: 1, specLv: 1, cooldown: 0, angle: 0,
         totalDamageDealt: 0, totalGoldEarned: 0, isPromoted: false,
         disableTimer: 0, drumTimer: 0, hammerState: 'idle', hammerHeight: 0, hammerRot: 0, hammerScale: 1, attackTickCount: 0,
-        chargeProgress: 0, isOvercharged: false, overchargeTimer: 0,
+        chargeProgress: 0, isOvercharged: false, overchargeTimer: 0, teslaChargeRatio: 1.0,
         workerState: 'idle', workerPos: { x: dragPos.x, y: dragPos.y }, workerTargetTowerId: null, workerActionTimer: 0
       };
       if (placingType === 'inferno') { newTower.infernoMode = 1; newTower.targetLockId = null; newTower.lockTime = 0; newTower.infernoStage = 0; }
@@ -5449,6 +5471,15 @@
           }
           return;
         }
+        if (t.type === 'tesla') {
+         if (t.teslaChargeRatio === undefined) t.teslaChargeRatio = 1.0;
+          // 若剛部署且尚未開火，維持 1.0；開火後 cooldown 歸 0，隨時間從 0 充能至 1
+          if (!t.hasFiredOnce) {
+            t.teslaChargeRatio = 1.0;
+          } else {
+            t.teslaChargeRatio = Math.min(1.0, t.cooldown / Math.max(0.05, curCd));
+          }
+        }
         if (t.type === 'overcharge') {
           if (t.isOvercharged) {
             if (waveInProgress) t.overchargeTimer -= dt;
@@ -5525,7 +5556,7 @@
         if (inRangeEnemies.length > 0) {
           inRangeEnemies.sort((a, b) => (a.pathIndex !== b.pathIndex ? b.pathIndex - a.pathIndex : Math.hypot(path[a.pathIndex + 1]?.x - a.x || 0, path[a.pathIndex + 1]?.y - a.y || 0) - Math.hypot(path[b.pathIndex + 1]?.x - b.x || 0, path[b.pathIndex + 1]?.y - b.y || 0)));
         }
-        if (t.type === 'arrow' && inRangeEnemies.length > 0) {
+        if ((t.type === 'arrow' || t.type === 'cannon' || t.type === 'frost' || t.type === 'builder') && inRangeEnemies.length > 0) {
           t.angle = Math.atan2(inRangeEnemies[0].y - t.y, inRangeEnemies[0].x - t.x);
         }
         if (t.type === 'inferno') {
@@ -5581,6 +5612,8 @@
           playSound(t.type === 'arrow' ? 'bowShoot' : 'shoot');
 
           if (t.type === 'tesla') {
+            t.hasFiredOnce = true;
+            t.teslaChargeRatio = 0; // 發射後圓環與圓球恢復原金屬色，重新由下而上充能
             let jumpsMax = effectiveSpecLv + 1, baseDmg = TOWER_TYPES.tesla.damage * (1 + (effectiveDmgLv - 1) * 0.1);
             let chainTargets = [target], currentTarget = target;
             for (let j = 1; j < jumpsMax; j++) {
@@ -5609,7 +5642,19 @@
               isPromoted: t.isPromoted
             });
           } else {
-            projectiles.push({ x: t.x, y: t.y, target, type: t.type, speed: 420, baseDmg: TOWER_TYPES[t.type].damage * (1 + (effectiveDmgLv - 1) * 0.1), specLv: effectiveSpecLv, srcX: t.x, srcY: t.y, srcTower: t, isPromoted: t.isPromoted });
+            const BUILDER_ITEMS = ['screw', 'nut', 'wrench', 'scrap', 'drill', 'clawHammer', 'mallet', 'welder', 'mask'];
+            let randomPart = t.type === 'builder' ? BUILDER_ITEMS[Math.floor(Math.random() * BUILDER_ITEMS.length)] : null;
+            let fireAngle = Math.atan2(target.y - t.y, target.x - t.x);
+            // 砲塔從炮口前端發射
+            let spawnX = t.type === 'cannon' ? t.x + Math.cos(fireAngle) * 18 : t.x;
+            let spawnY = t.type === 'cannon' ? t.y + Math.sin(fireAngle) * 18 : t.y;
+
+            projectiles.push({
+              x: spawnX, y: spawnY, target, type: t.type, speed: 420,
+              baseDmg: TOWER_TYPES[t.type].damage * (1 + (effectiveDmgLv - 1) * 0.1),
+              specLv: effectiveSpecLv, srcX: t.x, srcY: t.y, srcTower: t, isPromoted: t.isPromoted,
+              angle: fireAngle, rot: Math.random() * Math.PI * 2, partType: randomPart
+            });
           }
         }
       });
@@ -5672,7 +5717,9 @@
         if (p.target.dead) { projectiles.splice(i, 1); continue; }
         let dx = p.target.x - p.x, dy = p.target.y - p.y, dist = Math.hypot(dx, dy), step = p.speed * dt;
         if (dist <= step) {
-          playSound('hit');
+          if (p.type === 'builder') playSound('metalClang');
+          else if (p.type === 'frost') playSound('iceShatter');
+          else playSound('hit');
           if (p.type === 'arrow') {
             let distPx = Math.hypot(p.target.x - p.srcX, p.target.y - p.srcY);
             let distBonusRate = 0.05 + (p.specLv - 1) * 0.01;
@@ -6105,65 +6152,340 @@
     }
 
     function drawTowerIcon(ctx, x, y, type, radius = 16, towerObj = null) {
-      let tInfo = TOWER_TYPES[type];
-      
-      if (towerObj && towerObj.isPromoted) {
-        let speedMult = (overdriveState === 'active') ? 2.0 : 1.0;
-        let pTime = performance.now() * 0.004 * speedMult;
-        ctx.save(); ctx.translate(x, y);
-        ctx.strokeStyle = (overdriveState === 'active') ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 215, 0, 0.8)';
-        ctx.lineWidth = (overdriveState === 'active') ? 3 : 2;
-        ctx.beginPath(); ctx.arc(0, 0, radius + 6 + Math.sin(pTime * 2) * 2, 0, Math.PI * 2); ctx.stroke();
-        ctx.rotate(pTime);
-        ctx.strokeStyle = 'rgba(80, 250, 123, 0.9)'; ctx.lineWidth = 1.5;
-        for (let k = 0; k < 4; k++) {
-          let a = (k / 4) * Math.PI * 2;
-          ctx.beginPath(); ctx.arc(Math.cos(a) * (radius + 4), Math.sin(a) * (radius + 4), 2, 0, Math.PI * 2); ctx.stroke();
-        }
-        ctx.restore();
-      }
+  let tInfo = TOWER_TYPES[type];
+  let nowSec = performance.now() * 0.001;
 
-      if (type === 'arrow') {
-        ctx.fillStyle = tInfo.color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#27ae60'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.save(); ctx.translate(x, y); ctx.rotate(towerObj ? (towerObj.angle || 0) : 0);
-        ctx.strokeStyle = '#8B4513'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(-2, 0, 10, -Math.PI / 3, Math.PI / 3); ctx.stroke();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath();
-        ctx.moveTo(-2 + 10 * Math.cos(-Math.PI / 3), 10 * Math.sin(-Math.PI / 3)); ctx.lineTo(-6, 0); ctx.lineTo(-2 + 10 * Math.cos(Math.PI / 3), 10 * Math.sin(Math.PI / 3)); ctx.stroke();
-        ctx.strokeStyle = '#dcdde1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(12, 0); ctx.stroke();
-        ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(7, -3); ctx.lineTo(7, 3); ctx.closePath(); ctx.fill();
-        ctx.restore();
-      } else if (type === 'knockback') {
-        ctx.fillStyle = '#4a3b2c'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#2d2218'; ctx.lineWidth = 2; ctx.stroke();
-        let scale = towerObj ? (towerObj.hammerScale || 1.0) : 1.0, side = (radius * 2) * scale, half = side / 2;
-        ctx.save(); ctx.translate(x, y); ctx.rotate(towerObj ? (towerObj.hammerRot || 0) : 0);
-        ctx.fillStyle = '#ffb86c'; ctx.fillRect(-half, -half, side, side);
-        ctx.strokeStyle = '#c4823f'; ctx.lineWidth = Math.max(1.5, 2.5 * scale); ctx.strokeRect(-half, -half, side, side);
-        let cs = Math.max(3, 5 * scale); ctx.fillStyle = '#7a4b1c';
-        ctx.fillRect(-half, -half, cs, cs); ctx.fillRect(half - cs, -half, cs, cs); ctx.fillRect(-half, half - cs, cs, cs); ctx.fillRect(half - cs, half - cs, cs, cs);
-        ctx.restore();
-      } else if (type === 'overcharge') {
-        let isBright = towerObj && towerObj.isOvercharged;
-        let baseColor = isBright ? '#00e5ff' : '#0033aa';
-        ctx.fillStyle = baseColor; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2; ctx.stroke();
-        let prog = towerObj ? (towerObj.chargeProgress || 0) : 0;
-        ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, radius + 3, -Math.PI/2, -Math.PI/2 + (Math.PI*2 * prog)); ctx.stroke();
-      } else if (type === 'singularity') {
-        ctx.fillStyle = '#0d1412'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#00ff66'; ctx.lineWidth = 2; ctx.stroke();
-        drawSingularityEnergyBall(ctx, x, y, radius * 0.56, 1.0);
-      } else {
-        ctx.fillStyle = tInfo.color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#222';
-        if (type === 'cannon') ctx.fillRect(x - 5, y - radius - 4, 10, 12);
-        else if (type === 'frost') { ctx.beginPath(); ctx.arc(x, y, radius*0.5, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); }
-        else if (type === 'tesla') { ctx.fillStyle = '#f1fa8c'; ctx.fillRect(x - 2, y - radius - 3, 4, 10); }
-        else if (type === 'inferno') { ctx.fillStyle = '#ffff00'; ctx.beginPath(); ctx.arc(x, y, radius*0.4, 0, Math.PI*2); ctx.fill(); }
-        else if (type === 'gold' || type === 'builder') { ctx.fillStyle = '#000'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(type === 'gold' ? '$' : '🛠️', x - (type === 'gold' ? 4 : 6), y + 4); }
-      }
+  if (towerObj && towerObj.isPromoted) {
+    let speedMult = (overdriveState === 'active') ? 2.0 : 1.0;
+    let pTime = performance.now() * 0.004 * speedMult;
+    ctx.save(); ctx.translate(x, y);
+    ctx.strokeStyle = (overdriveState === 'active') ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 215, 0, 0.8)';
+    ctx.lineWidth = (overdriveState === 'active') ? 3 : 2;
+    ctx.beginPath(); ctx.arc(0, 0, radius + 6 + Math.sin(pTime * 2) * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.rotate(pTime);
+    ctx.strokeStyle = 'rgba(80, 250, 123, 0.9)'; ctx.lineWidth = 1.5;
+    for (let k = 0; k < 4; k++) {
+      let a = (k / 4) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * (radius + 4), Math.sin(a) * (radius + 4), 2, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  if (type === 'arrow') {
+    ctx.fillStyle = tInfo.color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#27ae60'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(towerObj ? (towerObj.angle || 0) : 0);
+    ctx.strokeStyle = '#8B4513'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(-2, 0, 10, -Math.PI / 3, Math.PI / 3); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(-2 + 10 * Math.cos(-Math.PI / 3), 10 * Math.sin(-Math.PI / 3)); ctx.lineTo(-6, 0); ctx.lineTo(-2 + 10 * Math.cos(Math.PI / 3), 10 * Math.sin(Math.PI / 3)); ctx.stroke();
+    ctx.strokeStyle = '#dcdde1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(12, 0); ctx.stroke();
+    ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(7, -3); ctx.lineTo(7, 3); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+  } else if (type === 'cannon') {
+    // 1. 原底座保持不變
+    ctx.fillStyle = tInfo.color;
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#a82020'; ctx.lineWidth = 2; ctx.stroke();
+
+    // 2. 底座上架著的大炮，炮口隨時對準目標敵人
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(towerObj ? (towerObj.angle || 0) : -Math.PI / 2);
+
+    // 炮身主炮管（鐵灰色漸層金屬質感）
+    let barrelGrad = ctx.createLinearGradient(0, -6, 0, 6);
+    barrelGrad.addColorStop(0, '#4b5262');
+    barrelGrad.addColorStop(0.45, '#9aa5b8');
+    barrelGrad.addColorStop(1, '#2c303a');
+    ctx.fillStyle = barrelGrad;
+    ctx.strokeStyle = '#181a20';
+    ctx.lineWidth = 1.5;
+
+    // 梯形粗炮管（從炮尾延伸至炮口）
+    ctx.beginPath();
+    ctx.moveTo(-8, -6.5);
+    ctx.lineTo(16, -4.8);
+    ctx.lineTo(16, 4.8);
+    ctx.lineTo(-8, 6.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 炮口加厚制退環
+    ctx.fillStyle = '#383e4c';
+    ctx.fillRect(13, -6, 4.5, 12);
+    ctx.strokeRect(13, -6, 4.5, 12);
+
+    // 炮身中段金銅色加固箍環
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(2, -5.6, 3, 11.2);
+
+    // 圓形炮尾座與中心軸栓
+    ctx.fillStyle = '#2d323e';
+    ctx.beginPath(); ctx.arc(-4, 0, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath(); ctx.arc(-4, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+  } else if (type === 'tesla') {
+    let charge = towerObj ? (towerObj.teslaChargeRatio !== undefined ? towerObj.teslaChargeRatio : 1.0) : 1.0;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // 1. 最底層：四邊形金屬底座（圓角方形 + 四角鉚釘）
+    let baseHalf = radius * 0.96;
+    ctx.fillStyle = '#3b404e';
+    ctx.strokeStyle = '#8b95a5';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-baseHalf, -baseHalf, baseHalf * 2, baseHalf * 2, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // 底座內框與四角鉚釘
+    ctx.strokeStyle = '#232730';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-baseHalf + 3, -baseHalf + 3, (baseHalf - 3) * 2, (baseHalf - 3) * 2);
+    ctx.fillStyle = '#cbd5e1';
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+      ctx.beginPath();
+      ctx.arc(sx * (baseHalf - 3.5), sy * (baseHalf - 3.5), 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 2. 三層金屬圓環（由下而上大小遞減：底層大、中層中、上層小）
+    // 充能進度 0~0.30 點亮第1層，0.30~0.60 點亮第2層，0.60~0.90 點亮第3層
+    const rings = [
+      { r: radius * 0.78, threshold: 0.25 }, // 最下層（最大）
+      { r: radius * 0.58, threshold: 0.55 }, // 中間層（中等）
+      { r: radius * 0.38, threshold: 0.85 }  // 最上層（最小）
+    ];
+
+    rings.forEach((ring, idx) => {
+      let isCharged = charge >= ring.threshold;
+      // 金屬圓環本體
+      ctx.strokeStyle = isCharged ? '#9d4edd' : '#7b8494';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, ring.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 金屬高光細線
+      ctx.strokeStyle = isCharged ? '#e0aaff' : '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, ring.r, -Math.PI * 0.8, -Math.PI * 0.2);
+      ctx.stroke();
+
+      // 若該層已充滿紫色電弧，繪製跳動的紫色電弧環繞
+      if (isCharged) {
+        ctx.save();
+        ctx.shadowColor = '#c77dff';
+        ctx.shadowBlur = 8;
+        ctx.strokeStyle = '#e0aaff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        let segs = 12;
+        for (let s = 0; s <= segs; s++) {
+          let ang = (s / segs) * Math.PI * 2 + nowSec * (4 + idx);
+          let jitter = (Math.sin(ang * 5 + nowSec * 25) * 1.4);
+          let px = Math.cos(ang) * (ring.r + jitter);
+          let py = Math.sin(ang) * (ring.r + jitter);
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+
+    // 3. 最上方中央：金屬小圓球（發射前一刻 charge >= 0.90 時亮起）
+    let ballLit = charge >= 0.90;
+    let ballR = radius * 0.22;
+    ctx.save();
+    if (ballLit) {
+      ctx.shadowColor = '#e0aaff';
+      ctx.shadowBlur = 14;
+      let litGrad = ctx.createRadialGradient(-1, -1, 0.5, 0, 0, ballR * 1.3);
+      litGrad.addColorStop(0, '#ffffff');
+      litGrad.addColorStop(0.5, '#e0aaff');
+      litGrad.addColorStop(1, '#9d4edd');
+      ctx.fillStyle = litGrad;
+    } else {
+      let metalGrad = ctx.createRadialGradient(-1.5, -1.5, 0.5, 0, 0, ballR);
+      metalGrad.addColorStop(0, '#f1f5f9');
+      metalGrad.addColorStop(0.6, '#94a3b8');
+      metalGrad.addColorStop(1, '#475569');
+      ctx.fillStyle = metalGrad;
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, ballR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ballLit ? '#ffffff' : '#334155';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+
+  } else if (type === 'frost') {
+    // 華麗外觀：極地六芒星冰晶聖壇
+    ctx.save();
+    ctx.translate(x, y);
+
+    // 1. 深海藍八角符文底座
+    let baseGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius);
+    baseGrad.addColorStop(0, '#1e3a5f');
+    baseGrad.addColorStop(0.7, '#0f2537');
+    baseGrad.addColorStop(1, '#38bdf8');
+    ctx.fillStyle = baseGrad;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      let a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      let px = Math.cos(a) * radius, py = Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // 2. 緩慢旋轉的冰藍六芒星符文陣
+    ctx.save();
+    ctx.rotate(nowSec * 0.8);
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
+    ctx.lineWidth = 1.2;
+    for (let tri = 0; tri < 2; tri++) {
+      ctx.beginPath();
+      for (let v = 0; v < 3; v++) {
+        let a = (v / 3) * Math.PI * 2 + tri * Math.PI;
+        let px = Math.cos(a) * (radius * 0.82);
+        let py = Math.sin(a) * (radius * 0.82);
+        if (v === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. 外圍三顆懸浮小冰稜
+    for (let k = 0; k < 3; k++) {
+      let orbA = -nowSec * 1.6 + (k * Math.PI * 2) / 3;
+      let ox = Math.cos(orbA) * (radius * 0.68);
+      let oy = Math.sin(orbA) * (radius * 0.68);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. 中央懸浮多面菱形冰晶核（帶冰霧光暈）
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#bae6fd';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 0.52);
+    ctx.lineTo(radius * 0.38, 0);
+    ctx.lineTo(0, radius * 0.52);
+    ctx.lineTo(-radius * 0.38, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 冰晶內部高光切面
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 0.52);
+    ctx.lineTo(radius * 0.16, 0);
+    ctx.lineTo(0, radius * 0.2);
+    ctx.lineTo(-radius * 0.16, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+  } else if (type === 'builder') {
+    // 華麗外觀：機械工坊雙層紅瓦木屋
+    ctx.save();
+    ctx.translate(x, y);
+
+    // 1. 石砌圓形工坊地基
+    ctx.fillStyle = '#3f3f46';
+    ctx.strokeStyle = '#a1a1aa';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 2. 右後方紅磚小煙囪與飄散白煙
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(5, -radius * 0.85, 4.5, 7);
+    let smokeOffset = (nowSec * 12) % 8;
+    ctx.fillStyle = `rgba(226, 232, 240, ${0.65 - smokeOffset * 0.06})`;
+    ctx.beginPath(); ctx.arc(7.2, -radius * 0.92 - smokeOffset, 2.3, 0, Math.PI * 2); ctx.fill();
+
+    // 3. 原木屋身主體
+    ctx.fillStyle = '#b45309';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(-10, -2, 20, 12);
+    ctx.strokeRect(-10, -2, 20, 12);
+
+    // 暖黃色工坊小窗戶
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(-7.5, 1, 4.5, 4.5);
+    ctx.fillRect(3, 1, 4.5, 4.5);
+
+    // 拱形木門
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(-2, 3, 4, 7);
+
+    // 4. 雙坡紅銅斜屋頂與金色屋脊飾條
+    ctx.fillStyle = '#ea580c';
+    ctx.strokeStyle = '#ffedd5';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-13, -1);
+    ctx.lineTo(0, -12);
+    ctx.lineTo(13, -1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 屋頂中央齒輪徽記
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.arc(0, -5.5, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+  } else if (type === 'knockback') {
+    ctx.fillStyle = '#4a3b2c'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2d2218'; ctx.lineWidth = 2; ctx.stroke();
+    let scale = towerObj ? (towerObj.hammerScale || 1.0) : 1.0, side = (radius * 2) * scale, half = side / 2;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(towerObj ? (towerObj.hammerRot || 0) : 0);
+    ctx.fillStyle = '#ffb86c'; ctx.fillRect(-half, -half, side, side);
+    ctx.strokeStyle = '#c4823f'; ctx.lineWidth = Math.max(1.5, 2.5 * scale); ctx.strokeRect(-half, -half, side, side);
+    let cs = Math.max(3, 5 * scale); ctx.fillStyle = '#7a4b1c';
+    ctx.fillRect(-half, -half, cs, cs); ctx.fillRect(half - cs, -half, cs, cs); ctx.fillRect(-half, half - cs, cs, cs); ctx.fillRect(half - cs, half - cs, cs, cs);
+    ctx.restore();
+  } else if (type === 'overcharge') {
+    let isBright = towerObj && towerObj.isOvercharged;
+    let baseColor = isBright ? '#00e5ff' : '#0033aa';
+    ctx.fillStyle = baseColor; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2; ctx.stroke();
+    let prog = towerObj ? (towerObj.chargeProgress || 0) : 0;
+    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, radius + 3, -Math.PI/2, -Math.PI/2 + (Math.PI*2 * prog)); ctx.stroke();
+  } else if (type === 'singularity') {
+    ctx.fillStyle = '#0d1412'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#00ff66'; ctx.lineWidth = 2; ctx.stroke();
+    drawSingularityEnergyBall(ctx, x, y, radius * 0.56, 1.0);
+  } else {
+    ctx.fillStyle = tInfo.color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    if (type === 'inferno') { ctx.fillStyle = '#ffff00'; ctx.beginPath(); ctx.arc(x, y, radius*0.4, 0, Math.PI*2); ctx.fill(); }
+    else if (type === 'gold') { ctx.fillStyle = '#000'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('$', x - 4, y + 4); }
+  }
+}
 
     function drawCastle(ctx, x, y) {
       ctx.fillStyle = '#44475a'; ctx.fillRect(x - 30, y - 40, 60, 80);
@@ -6390,7 +6712,40 @@
         }
         
         if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2) {
-          if (e.freezeTimer > 0) { ctx.strokeStyle = '#8be9fd'; ctx.lineWidth = 3; ctx.stroke(); }
+          if (e.freezeTimer > 0 && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2)) {
+            let iceR = size + 5; // 敵人尺寸愈大，冰塊愈大
+            ctx.save();
+            ctx.translate(e.x, e.y);
+            // 半透明冰藍六邊形冰塊外殼
+            let iceGrad = ctx.createLinearGradient(-iceR, -iceR, iceR, iceR);
+            iceGrad.addColorStop(0, 'rgba(224, 242, 254, 0.62)');
+            iceGrad.addColorStop(0.5, 'rgba(125, 211, 252, 0.45)');
+            iceGrad.addColorStop(1, 'rgba(14, 165, 233, 0.58)');
+            ctx.fillStyle = iceGrad;
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let k = 0; k < 6; k++) {
+              let ang = (k / 6) * Math.PI * 2 + Math.PI / 6;
+              let ix = Math.cos(ang) * iceR;
+              let iy = Math.sin(ang) * (iceR * 0.92);
+              if (k === 0) ctx.moveTo(ix, iy); else ctx.lineTo(ix, iy);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 冰塊表面斜向白色反光條紋
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.lineWidth = Math.max(1.5, size * 0.12);
+            ctx.beginPath();
+            ctx.moveTo(-iceR * 0.45, -iceR * 0.35);
+            ctx.lineTo(-iceR * 0.1, -iceR * 0.62);
+            ctx.moveTo(-iceR * 0.25, -iceR * 0.15);
+            ctx.lineTo(iceR * 0.18, -iceR * 0.48);
+            ctx.stroke();
+            ctx.restore();
+          }
           if (e.stunTimer > 0) { ctx.strokeStyle = '#ffff00'; ctx.lineWidth = 3; ctx.stroke(); }
           if (e.immuneTimer > 0) { ctx.strokeStyle = '#bd93f9'; ctx.lineWidth = 3; ctx.stroke(); }
         }
@@ -6642,16 +6997,133 @@
       }
       
       if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
-        projectiles.forEach(p => {
-          if (p.type === 'arrow') {
-            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.target.y - p.y, p.target.x - p.x));
-            ctx.strokeStyle = p.isPromoted ? '#ffd700' : '#dcdde1'; ctx.lineWidth = p.isPromoted ? 3 : 2; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.stroke();
-            ctx.fillStyle = p.isPromoted ? '#ffaa00' : '#e74c3c'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(4, -3); ctx.lineTo(4, 3); ctx.closePath(); ctx.fill();
-            ctx.restore();
-          } else {
-            ctx.fillStyle = p.isPromoted ? '#ffd700' : TOWER_TYPES[p.type].color; ctx.beginPath(); ctx.arc(p.x, p.y, p.isPromoted ? 6 : 4, 0, Math.PI * 2); ctx.fill();
-          }
-        });
+        // 繪製所有拋射物（取代 renderGame 結尾處的 projectiles 繪製段）
+projectiles.forEach(p => {
+  p.rot = (p.rot || 0) + 0.22;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+
+  if (p.type === 'cannon') {
+    // 金属炮彈（帶金屬高光與尾焰殘影）
+    let ang = p.target ? Math.atan2(p.target.y - p.y, p.target.x - p.x) : (p.angle || 0);
+    ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(255, 160, 60, 0.45)';
+    ctx.beginPath(); ctx.arc(-6, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    let shellGrad = ctx.createRadialGradient(-1, -1.5, 0.5, 0, 0, 5.5);
+    shellGrad.addColorStop(0, '#f8fafc');
+    shellGrad.addColorStop(0.45, '#64748b');
+    shellGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = shellGrad;
+    ctx.beginPath(); ctx.arc(0, 0, 5.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1; ctx.stroke();
+
+  } else if (p.type === 'frost') {
+    // 散發著冰霧的冰晶
+    let fogGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 13);
+    fogGrad.addColorStop(0, 'rgba(224, 242, 254, 0.7)');
+    fogGrad.addColorStop(0.6, 'rgba(139, 233, 253, 0.32)');
+    fogGrad.addColorStop(1, 'rgba(139, 233, 253, 0)');
+    ctx.fillStyle = fogGrad;
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+
+    // 拖尾小冰霧團
+    for (let m = 1; m <= 2; m++) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${0.4 - m * 0.12})`;
+      ctx.beginPath();
+      ctx.arc(-Math.cos(p.angle || 0) * m * 6, -Math.sin(p.angle || 0) * m * 6, 4.5 - m, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 尖銳菱形冰晶本體
+    ctx.rotate(p.target ? Math.atan2(p.target.y - p.y, p.target.x - p.x) : (p.angle || 0));
+    ctx.fillStyle = '#bae6fd';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(0, -4);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(0, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+  } else if (p.type === 'builder') {
+    // 建築工人小屋：9 種隨機工程物件旋轉飛出
+    ctx.rotate(p.rot);
+    let pt = p.partType || 'screw';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1;
+
+    if (pt === 'screw') {
+      // 螺絲
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-5, -3.5, 2.5, 7);
+      ctx.fillRect(-2.5, -1.6, 7.5, 3.2);
+      ctx.strokeRect(-2.5, -1.6, 7.5, 3.2);
+    } else if (pt === 'nut') {
+      // 螺帽（六角形中空）
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        let a = (k / 6) * Math.PI * 2;
+        if (k === 0) ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 5);
+        else ctx.lineTo(Math.cos(a) * 5, Math.sin(a) * 5);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#181920';
+      ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill();
+    } else if (pt === 'wrench') {
+      // 扳手
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-6, -1.5, 12, 3);
+      ctx.beginPath(); ctx.arc(-6, 0, 3.2, 0.5, Math.PI * 2 - 0.5); ctx.fill();
+      ctx.beginPath(); ctx.arc(6, 0, 3.2, -Math.PI + 0.5, Math.PI - 0.5); ctx.fill();
+    } else if (pt === 'scrap') {
+      // 破爛金屬塊
+      ctx.fillStyle = '#71717a';
+      ctx.beginPath();
+      ctx.moveTo(-5, -3); ctx.lineTo(2, -5); ctx.lineTo(6, 1); ctx.lineTo(1, 5); ctx.lineTo(-4, 3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (pt === 'drill') {
+      // 鑽頭
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(-6, -2.5); ctx.lineTo(7, 0); ctx.lineTo(-6, 2.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#475569';
+      ctx.beginPath(); ctx.moveTo(-3, -2); ctx.lineTo(-1, 2); ctx.moveTo(1, -1.2); ctx.lineTo(3, 1.2); ctx.stroke();
+    } else if (pt === 'clawHammer') {
+      // 錘子（木柄 + 鐵錘頭）
+      ctx.fillStyle = '#b45309'; ctx.fillRect(-1.2, -2, 2.4, 8);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(-5, -5, 10, 3.5); ctx.strokeRect(-5, -5, 10, 3.5);
+    } else if (pt === 'mallet') {
+      // 榔頭（雙頭大圓筒重錘）
+      ctx.fillStyle = '#92400e'; ctx.fillRect(-1.3, -2, 2.6, 8);
+      ctx.fillStyle = '#475569'; ctx.fillRect(-5.5, -5.5, 11, 4.5); ctx.strokeRect(-5.5, -5.5, 11, 4.5);
+    } else if (pt === 'welder') {
+      // 焊槍（槍身 + 噴嘴火星）
+      ctx.fillStyle = '#ea580c'; ctx.fillRect(-5, -2.5, 7, 5);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(2, -1.2, 5, 2.4);
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(8, 0, 2, 0, Math.PI * 2); ctx.fill();
+    } else if (pt === 'mask') {
+      // 金屬防護面罩
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath(); ctx.roundRect(-4.5, -5.5, 9, 11, 2.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(-3, -2.5, 6, 2.5);
+    }
+
+  } else if (p.type === 'arrow') {
+    ctx.rotate(p.target ? Math.atan2(p.target.y - p.y, p.target.x - p.x) : (p.angle || 0));
+    ctx.strokeStyle = '#dcdde1'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.stroke();
+    ctx.fillStyle = '#50fa7b';
+    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(3, -3); ctx.lineTo(3, 3); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+});
         if (gameSettings.vfxMode !== 3) {
           mageFireballs.forEach(fb => {
             let t = Math.min(1, fb.progress);
