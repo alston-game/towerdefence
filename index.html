@@ -3034,7 +3034,7 @@
     }
 
     function clearNegativeStatuses(enemy) {
-      enemy.freezeTimer = 0; enemy.stunTimer = 0; enemy.knockback = null;
+      enemy.freezeTimer = 0; enemy.stunTimer = 0; enemy.knockback = null; enemy.reversalTimer = 0;
     }
 
     function openCheckpointPanel() {
@@ -3765,13 +3765,15 @@
         atkSpeedStr = `${Math.floor(atk)}/1s`; moveSpeedPxStr = `${(speed * 60).toFixed(0)}px/1s`;
 
         let freezeReduce = Math.min(0.70, Math.floor((w - 5) / 5) * 0.05);
-        let paralyzeReduce = w >= 15 ? Math.min(0.70, 0.20 + Math.floor((w - 15) / 5) * 0.05) : 0;
+        let paralyzeReduce = w >= 15 ? Math.min(0.70, 0.05 + Math.floor((w - 15) / 5) * 0.05) : 0;
         let kbReduce = w >= 15 ? Math.min(0.70, Math.floor((w - 15) / 5) * 0.05) : 0;
+        let reversalReduce = w >= 25 ? Math.min(0.70, 0.05 + Math.floor((w - 25) / 5) * 0.05) : 0;
         
         let resParts = [];
         if (freezeReduce > 0) resParts.push(`冰凍效果減免 ${Math.round(freezeReduce * 100)}%`);
         if (paralyzeReduce > 0) resParts.push(`麻痺時間減免 ${Math.round(paralyzeReduce * 100)}%`);
         if (kbReduce > 0) resParts.push(`擊退距離減免 ${Math.round(kbReduce * 100)}%`);
+        if (reversalReduce > 0) resParts.push(`時空逆流時間減免 ${Math.round(reversalReduce * 100)}%`);
         resistances = resParts.length > 0 ? resParts.join(' | ') : '無';
 
         let shockRadius = Math.min(110, 50 + Math.floor((w - 10) / 5) * 8);
@@ -3796,9 +3798,10 @@
         moveSpeedPxStr = `${(speed * 60).toFixed(0)}px/1s`;
 
         let freezeReduce = Math.min(0.70, Math.floor((targetW - 5) / 5) * 0.05);
-        let paralyzeReduce = Math.min(0.70, 0.20 + Math.floor((targetW - 15) / 5) * 0.05);
+        let paralyzeReduce = Math.min(0.70, 0.05 + Math.floor((targetW - 15) / 5) * 0.05);
         let kbReduce = Math.min(0.70, Math.floor((targetW - 15) / 5) * 0.05);
-        resistances = `冰凍效果減免 ${Math.round(freezeReduce * 100)}% | 麻痺時間減免 ${Math.round(paralyzeReduce * 100)}% | 擊退距離減免 ${Math.round(kbReduce * 100)}%`;
+        let reversalReduce = Math.min(0.70, 0.05 + Math.floor((w - 25) / 5) * 0.05);
+        resistances = `冰凍效果減免 ${Math.round(freezeReduce * 100)}% | 麻痺時間減免 ${Math.round(paralyzeReduce * 100)}% | 擊退距離減免 ${Math.round(kbReduce * 100)}% | 時空逆流時間減免 ${Math.round(reversalReduce * 100)}%`;
 
         skills = [
           '🌀【虛空旋渦】每 7.5 秒開啟持續 3 秒的黑色旋渦，期間免疫所有傷害並將受到傷害的 40% 轉化為治療。',
@@ -3892,6 +3895,7 @@
             freezeEffectiveness: isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0),
             paralyzeEffectiveness: isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0),
             knockbackEffectiveness: isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0),
+            reversalEffectiveness: isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0),
             isStar: (!isTwoStarType && !isThreeStarType),
             isTwoStar: isTwoStarType,
             isThreeStar: isThreeStarType
@@ -3947,8 +3951,9 @@
         let bossType = isAbyss ? 'abyss_boss' : 'boss';
         let stats = getEnemyStatsForWave(bossType, currentWave);
         let freezeReduce = Math.min(0.70, Math.floor((currentWave - 5) / 5) * 0.05);
-        let paralyzeReduce = currentWave >= 15 ? Math.min(0.70, 0.20 + Math.floor((currentWave - 15) / 5) * 0.05) : 0;
+        let paralyzeReduce = currentWave >= 15 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 15) / 5) * 0.05) : 0;
         let kbReduce = currentWave >= 15 ? Math.min(0.70, Math.floor((currentWave - 15) / 5) * 0.05) : 0;
+        let reversalReduce = currentWave >= 25 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 25) / 5) * 0.05) : 0;
         let shockCdSec = currentWave >= 70 ? 8 : (currentWave >= 55 ? 9 : 10);
         
         waveSpawnQueue.push({
@@ -4013,7 +4018,7 @@
         let meteorDmg = s.val + (s.valLv - 1) * 60;
         let revDur = ((s.val + (s.valLv - 1) * 0.25) * skillDurMult).toFixed(2);
         let markCount = s.val + (s.valLv - 1);
-        let actualCd = Math.max(2, (s.cd - (s.cdLv - 1) * 0.5) * skillCdMult);
+        let actualCd = Math.max(0.1, (s.cd - (s.cdLv - 1) * 0.5) * skillCdMult);
 
         let infoVal = key === 'meteor' ? `傷害: ${meteorDmg}x5` : 
           (key === 'blizzard' ? `凍結: ${((s.val + (s.valLv - 1) * 0.5) * skillDurMult).toFixed(1)}s` : 
@@ -4096,7 +4101,7 @@
       const s = activeSkills[key];
       if (currentWave < s.reqWave) return showToast(`🔒 【${s.name}】需達到第 ${s.reqWave} 波方可解鎖！`, 'towerSkill');
       if (s.timer > 0) return showToast('技能正在冷卻中！', 'towerSkill');
-      s.timer = Math.max(2, (s.cd - (s.cdLv - 1) * 0.5) * skillCdMult); // 暴風雪、戰鼓激勵、時空逆流的持續時間乘上 skillDurMult
+      s.timer = Math.max(0.1, (s.cd - (s.cdLv - 1) * 0.5) * skillCdMult); // 暴風雪、戰鼓激勵、時空逆流的持續時間乘上 skillDurMult
       playSound('skill');
       
       if (key === 'meteor') {
@@ -4117,11 +4122,19 @@
         activeVisualEffects.push({ type: 'warDrum', life: 1.2, maxLife: 1.2 });
         showToast(`🥁 戰鼓響起！全塔攻擊與生產速度提升 100% 保持 ${dur.toFixed(1)} 秒！`, 'towerSkill');
       } else if (key === 'timeReversal') {
-        let revDuration = (s.val + (s.valLv - 1) * 0.25) * skillDurMult; // 加上 * skillDurMult
+        let revDuration = (s.val + (s.valLv - 1) * 0.25) * skillDurMult;
         enemies.forEach(e => {
-          if (!e.lightShieldImmune) {
-            e.reversalTimer = revDuration;
-            clearNegativeStatuses(e);
+          if (!e.lightShieldImmune && !(e.immuneTimer > 0)) {
+            let revEff = e.reversalEffectiveness !== undefined
+              ? e.reversalEffectiveness
+              : ((e.type === 'sage' || e.type === 'thunder_lord') ? 0.6
+              : ((e.type === 'general' || e.type === 'mage' || e.type === 'archmage') ? 0.8 : 1.0));
+            let actualRev = revDuration * revEff;
+            if (actualRev > 0) {
+              e.reversalTimer = actualRev;
+              clearNegativeStatuses(e);
+              e.reversalTimer = actualRev; // clearNegativeStatuses 會歸零，需在清除其他狀態後設定
+            }
           }
         });
         showToast(`⏳ 時空逆流發動！所有敵人退回出生點持續 ${revDuration.toFixed(2)} 秒！`, 'towerSkill');
@@ -4708,6 +4721,7 @@
             paralyzeEffectiveness: eData.paralyzeEffectiveness !== undefined ? eData.paralyzeEffectiveness : (eData.type === 'sage' ? 0.6 : (eData.type === 'general' || eData.type === 'mage' || eData.type === 'archmage' ? 0.8 : 1.0)),
             paralyzeImmunity: !!eData.paralyzeImmunity,
             knockbackEffectiveness: eData.knockbackEffectiveness !== undefined ? eData.knockbackEffectiveness : (eData.type === 'sage' ? 0.6 : (eData.type === 'general' || eData.type === 'mage' || eData.type === 'archmage' ? 0.8 : 1.0)),
+            reversalEffectiveness: eData.reversalEffectiveness !== undefined ? eData.reversalEffectiveness : (eData.type === 'sage' ? 0.6 : (eData.type === 'general' || eData.type === 'mage' || eData.type === 'archmage' ? 0.8 : 1.0)),
             pathIndex: 0, freezeTimer: currentBlizzardTimer, stunTimer: 0, immuneTimer: 0, reversalTimer: 0,
             fireballTimer: eData.type === 'mage' ? 8.0 * (0.4 + Math.random() * 0.2) : 0, // 法師冷卻 8s -> 首次 3.2~4.8s 釋放
             portalTimer: eData.type === 'archmage' ? 9.0 * (0.4 + Math.random() * 0.2) : 0, // 大魔導師冷卻 9s -> 首次 3.6~5.4s 釋放
@@ -5291,8 +5305,9 @@
         document.getElementById('boss-hp-text').innerText = `${Math.floor(boss.hp)} / ${Math.floor(boss.maxHp)}`;
 
         let freezeReduce = Math.min(0.70, Math.floor((currentWave - 5) / 5) * 0.05);
-        let paralyzeReduce = currentWave >= 15 ? Math.min(0.70, 0.20 + Math.floor((currentWave - 15) / 5) * 0.05) : 0;
+        let paralyzeReduce = currentWave >= 15 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 15) / 5) * 0.05) : 0;
         let kbReduce = currentWave >= 15 ? Math.min(0.70, Math.floor((currentWave - 15) / 5) * 0.05) : 0;
+        let reversalReduce = currentWave >= 25 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 25) / 5) * 0.05) : 0;
 
         let traitTexts = [];
         if (freezeReduce > 0) traitTexts.push(`冰凍效果減免: ${Math.round(freezeReduce * 100)}%`);
