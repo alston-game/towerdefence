@@ -1590,12 +1590,14 @@
       archmagePortals = [];
       singularityProjectiles = [];
       singularityOrbs = [];
+      soulLinkProjectiles = [];
       updateBlackHoleAmbience(0);
       updateFireballLoopSound();
       stopLightShieldAmbience();
       stopBlizzardSound();
       stopHumSound();
       updateThunderChargeSound(false);
+      updateSoulLinkHumSound(false);)
 
       currentWave = Math.max(0, targetWave - 1);
       window.currentWave = currentWave;
@@ -1930,7 +1932,7 @@
       { id: 'soldier2', name: '2號士兵', group: '2號' }, { id: 'scout2', name: '2號刺客', group: '2號' }, { id: 'heavy2', name: '2號坦克', group: '2號' },
       { id: 'priest', name: '★ 牧師', group: '1星' }, { id: 'monk', name: '★ 祭司', group: '1星' }, { id: 'warlock', name: '★ 巫師', group: '1星' },
       { id: 'general', name: '★★ 將軍', group: '2星' }, { id: 'mage', name: '★★ 法師', group: '2星' }, { id: 'archmage', name: '★★ 大魔導師', group: '2星' },
-      { id: 'sage', name: '★★★ 賢者', group: '3星' }, { id: 'thunder_lord', name: '★★★ 雷霆領主', group: '3星' },
+      { id: 'sage', name: '★★★ 賢者', group: '3星' }, { id: 'thunder_lord', name: '★★★ 雷霆領主', group: '3星' }, { id: 'soul_linker', name: '★★★ 魂鏈使者', group: '3星' },
       { id: 'boss', name: 'BOSS 強敵', group: 'Boss' }, { id: 'abyss_boss', name: '🌌 深淵 BOSS', group: 'AbyssBoss' }
     ];
 
@@ -2141,7 +2143,7 @@
 
     function playSound(type) {
       const soundCategoryMap = {
-        shoot: 'tower', bowShoot: 'tower', hit: 'tower', zap: 'tower',
+        shoot: 'tower', bowShoot: 'tower', hit: 'tower', goldCoin: 'tower', zap: 'tower',
         hammerImpact: 'tower', gearRotate: 'tower', infernoPromote: 'tower',
         repairHammer: 'tower', overchargeReady: 'tower',
         singularityAttach: 'tower', spaceSlash: 'tower',
@@ -2168,6 +2170,17 @@
           bowShoot: () => { osc.type = 'triangle'; osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(60, now + 0.12); gain.gain.setValueAtTime(0.12 * vol, now); gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.12); osc.start(now); osc.stop(now + 0.12); },
           hit: () => { osc.type = 'square'; osc.frequency.setValueAtTime(150, now); osc.frequency.exponentialRampToValueAtTime(40, now + 0.12); gain.gain.setValueAtTime(0.1 * vol, now); gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.12); osc.start(now); osc.stop(now + 0.12); },
           skill: () => { osc.type = 'triangle'; osc.frequency.setValueAtTime(200, now); osc.frequency.linearRampToValueAtTime(600, now + 0.3); gain.gain.setValueAtTime(0.15 * vol, now); gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.3); osc.start(now); osc.stop(now + 0.3); },
+          goldCoin: () => {
+            [987.77, 1318.51].forEach((freq, idx) => {
+              let o = audioCtx.createOscillator(), g = audioCtx.createGain();
+              o.type = 'sine';
+              o.frequency.setValueAtTime(freq, now + idx * 0.06);
+              g.gain.setValueAtTime(0.12 * vol, now + idx * 0.06);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.22 + idx * 0.06);
+              o.connect(g); g.connect(audioCtx.destination);
+              o.start(now + idx * 0.06); o.stop(now + 0.24 + idx * 0.06);
+            });
+          },
           zap: () => { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(800, now); osc.frequency.exponentialRampToValueAtTime(120, now + 0.08); gain.gain.setValueAtTime(0.12 * vol, now); gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.08); osc.start(now); osc.stop(now + 0.08); },
           hammerImpact: () => { osc.type = 'square'; osc.frequency.setValueAtTime(80, now); osc.frequency.exponentialRampToValueAtTime(20, now + 0.25); gain.gain.setValueAtTime(0.3 * vol, now); gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.25); osc.start(now); osc.stop(now + 0.25); },
           gearRotate: () => { osc.type = 'triangle'; osc.frequency.setValueAtTime(300, now); osc.frequency.linearRampToValueAtTime(150, now + 0.15); gain.gain.setValueAtTime(0.05 * vol, now); gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.15); osc.start(now); osc.stop(now + 0.15); },
@@ -2368,6 +2381,60 @@
           thunderChargeAmbience.gain.gain.setTargetAtTime(0.09 * vol, audioCtx.currentTime, 0.03);
         }
       } catch(e) {}
+    }
+
+    let soulLinkProjectiles = []; // 飛行中的白色光輝射線 { linker, target, x, y, speed: 320 }
+    let soulLinkAmbience = null;
+
+    function playSoulLinkChargeSound() {
+      if (!isSoundCategoryAllowed('enemy')) return;
+      let vol = getMasterVolume();
+      if (vol <= 0) return;
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(540, now + 0.35);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14 * vol, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.4);
+      } catch (e) {}
+    }
+
+    function updateSoulLinkHumSound(hasActiveLinks) {
+      let vol = isSoundCategoryAllowed('enemy') ? getMasterVolume() : 0;
+      if (vol <= 0 || !hasActiveLinks || !waveInProgress || isPaused) {
+        if (soulLinkAmbience) {
+          try { soulLinkAmbience.osc1.stop(); soulLinkAmbience.osc2.stop(); } catch (e) {}
+          soulLinkAmbience = null;
+        }
+        return;
+      }
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (!soulLinkAmbience) {
+          const now = audioCtx.currentTime;
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.045 * vol, now);
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          osc1.type = 'sine'; osc1.frequency.setValueAtTime(235, now);
+          osc2.type = 'sine'; osc2.frequency.setValueAtTime(352.5, now);
+          osc1.connect(gain); osc2.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc1.start(now); osc2.start(now);
+          soulLinkAmbience = { osc1, osc2, gain };
+        } else {
+          soulLinkAmbience.gain.gain.setTargetAtTime(0.045 * vol, audioCtx.currentTime, 0.05);
+        }
+      } catch (e) {}
     }
     
     function showToast(msg, typeCategory = 'res') {
@@ -2714,7 +2781,7 @@
           <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">如何獲取星核微粒？</div>
           <ul style="padding-left:18px; margin-bottom:12px;">
             <li><b>開局初始數量：</b>新遊戲初始為 <b>0 星核微粒</b>。</li>
-            <li><b>防禦塔晉升產出：</b>當單座防禦塔累積傷害（或點金之塔累積產量）達到門檻後會自動「✨ 晉升」；每次波次通關結算時，場上每有 1 座已晉升的防禦塔即產出 <b>1 個星核微粒</b>。</li>
+            <li><b>防禦塔晉升產出：</b>當單座防禦塔累積傷害（或點金之塔累積產量）達到門檻後會自動「✨ 晉升」；每次波次通關結算時，場上每有 1 座已晉升的防禦塔即產出 <b>2 個星核微粒</b>。</li>
             <li><b>提升獲取量方法：</b>盡量讓場上多座防禦塔達成晉升條件，並啟動深淵矩陣中的「星核微粒獲取 +15% / +20%」節點。</li>
           </ul>
           <div style="color:var(--cyan); font-weight:bold; margin-bottom:4px;">星核微粒有什麼用？</div>
@@ -3033,6 +3100,7 @@
         archmage: ['★★ 大魔導師', '特色：生命值高、移動速度慢。\n抗性：降低所有負面狀態效果 20%。\n技能【星陣躍遷】：每9秒繪製五芒星陣法，使陣內友軍向前傳送150px。'],
         sage: ['★★★ 賢者', '特色：生命值很高、移動速度稍慢。\n抗性：降低所有負面狀態效果 40%、降低所受到的傷害 20%。\n技能【聖輝光盾】：每8秒召喚範圍65px、持續3秒金色光盾，使範圍內敵人免疫所有傷害與負面狀態。'],
         thunder_lord: ['★★★ 雷霆領主', '特色：生命值高、移動速度快。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【天罰雷擊】：每3秒降下兩道雷霆，使其癱瘓2秒並解除增益效果。'],
+        soul_linker: ['★★★ 魂鏈使者', '特色：生命值極高、移動速度很慢。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【靈魂共鳴鏈】：每 5 秒向範圍 80px 內最多 10 名敵人發射靈魂光束，連接後該連通網絡內所有敵人平均分攤傷害與治療。'],
         abyss_boss: ['🌌 深淵 BOSS', '特色：深淵降臨的終極霸主，擁有極高生命值與全負面抗性。\n技能【虛空旋渦】：每7.5秒開啟持續3秒的黑色旋渦，免疫所有傷害並將受到傷害的40%轉化為自身治療。\n技能【深淵衝擊波】：旋渦結束時釋放全場衝擊波，使全場防禦塔癱瘓4秒。\n技能【深淵狂暴】：生命值低於25%時觸發，移動速度提升30%。']
       };
       if (intros[type]) {
@@ -3179,6 +3247,7 @@
       archmagePortals = [];
       singularityProjectiles = [];
       singularityOrbs = [];
+      soulLinkProjectiles = [];
       updateBlackHoleAmbience(0);
       selectedTower = null;
       waveStarEnemyKills = 0;
@@ -3193,6 +3262,7 @@
       stopBlizzardSound();
       stopHumSound();
       updateThunderChargeSound(false);
+      updateSoulLinkHumSound(false);)
 
       // 2. 還原基礎資源、波次與玩家名稱
       if (data.playerName) { playerName = data.playerName; window.playerName = playerName; }
@@ -3303,7 +3373,8 @@
 
       towers = []; window.towers = towers;
       enemies = []; projectiles = []; barriers = []; shockwaves = []; bossBeams = []; cannonExplosions = []; activeVisualEffects = []; deadEnemyGraveyard = []; meteorQueue = []; targetMarkQueue = []; savedCheckpointsMap = {}; checkpointState = null;
-      mageFireballs = []; archmagePortals = []; singularityProjectiles = []; singularityOrbs = []; updateFireballLoopSound(); updateBlackHoleAmbience(0);
+      mageFireballs = []; archmagePortals = []; singularityProjectiles = []; singularityOrbs = []; soulLinkProjectiles = [];
+      updateFireballLoopSound(); updateBlackHoleAmbience(0);
       waveInProgress = false; 
       window.waveInProgress = waveInProgress;
       waveStarEnemyKills = 0; overdriveState = 'ready'; overdriveTimer = 0;
@@ -3778,6 +3849,14 @@
         moveSpeedPxStr = `54px/1s`;
         resistances = '所有負面狀態效果降低 40%、降低受到傷害的 20%';
         skills = '【天罰雷擊】每 3 秒降下兩道金色雷霆，使防禦塔癱瘓 2 秒並解除增益效果';
+      } else if (type === 'soul_linker') {
+        hp = (baseHp * 3) * 6; // 0號坦克的 6 倍
+        atk = baseAtk * 1.8;
+        speed = 0.475; // 28.5 px/s（比 0 號坦克 25.5 px/s 快 3 px/s）
+        atkSpeedStr = `${Math.floor(atk)}/1s`;
+        moveSpeedPxStr = `28.5px/1s`;
+        resistances = '所有負面狀態效果降低 40%、降低受到傷害的 20%';
+        skills = '【靈魂共鳴鏈】每 5 秒向範圍 80px 內最多 10 名敵人射出白色光輝射線；連接後同網絡敵人平均分攤傷害與治療，僅死亡時斷線';
       } else if (type === 'boss') {
         hp = (w === 5) ? 5000 : (800 + w * 200 + Math.pow(w, 1.5) * 120);
         if (w >= 21 && w <= 30) hp *= (1 + (w - 20) * 0.08);
@@ -3859,12 +3938,13 @@
       let archmageNum = currentWave >= 86 ? Math.min(6, Math.floor((currentWave - 86) / 5) + 1) : 0;
       let sageNum = currentWave >= 91 ? Math.min(2, Math.floor((currentWave - 91) / 5) + 1) : 0;
       let thunderLordNum = currentWave >= 101 ? Math.min(4, Math.floor((currentWave - 101) / 5) + 1) : 0;
+      let soulLinkerNum = currentWave >= 106 ? Math.min(4, Math.floor((currentWave - 106) / 5) + 1) : 0;
 
-      let totalSpecial = priestNum + monkNum + warlockNum + generalNum + mageNum + archmageNum + sageNum + thunderLordNum, specialIndicesMap = new Map();
+      let totalSpecial = priestNum + monkNum + warlockNum + generalNum + mageNum + archmageNum + sageNum + thunderLordNum + soulLinkerNum, specialIndicesMap = new Map();
       if (totalSpecial > 0) {
         let specialTypes = new Array(totalSpecial).fill(null);
-        let counts = { priest: priestNum, monk: monkNum, warlock: warlockNum, general: generalNum, mage: mageNum, archmage: archmageNum, sage: sageNum, thunder_lord: thunderLordNum };
-        let sortedOrder = ['thunder_lord', 'sage', 'archmage', 'mage', 'general', 'warlock', 'monk', 'priest']
+        let counts = { priest: priestNum, monk: monkNum, warlock: warlockNum, general: generalNum, mage: mageNum, archmage: archmageNum, sage: sageNum, thunder_lord: thunderLordNum, soul_linker: soulLinkerNum };
+        let sortedOrder = ['soul_linker', 'thunder_lord', 'sage', 'archmage', 'mage', 'general', 'warlock', 'monk', 'priest']
           .filter(t => counts[t] > 0)
           .sort((a, b) => counts[a] - counts[b]);
           sortedOrder.forEach(type => {
@@ -3903,7 +3983,7 @@
           let sType = specialIndicesMap.get(i);
           let stats = getEnemyStatsForWave(sType, currentWave);
           let reviveCap = Math.min(20, 10 + Math.floor(Math.max(0, currentWave - 51) / 5) * 2);
-          let isThreeStarType = (sType === 'sage' || sType === 'thunder_lord');
+          let isThreeStarType = (sType === 'sage' || sType === 'thunder_lord' || sType === 'soul_linker');
           let isTwoStarType = (sType === 'general' || sType === 'mage' || sType === 'archmage');
           let goldMult = isThreeStarType ? 4.5 : (isTwoStarType ? 3.5 : (sType === 'priest' ? 2 : 2.5));
           waveSpawnQueue.push({
@@ -4356,7 +4436,7 @@
       }
 
       const colorMap = {
-        boss: '#ff5555', thunder_lord: '#2d1b69', sage: '#fff3b0',
+        boss: '#ff5555', thunder_lord: '#2d1b69', sage: '#fff3b0', soul_linker: '#e2e8f0',
         general: '#ff8800', mage: '#d63031', archmage: '#6c5ce7',
         warlock: '#9400d3', priest: '#50fa7b', monk: '#8be9fd'
       };
@@ -4391,7 +4471,7 @@
         const starMap = { general: '#fff200', mage: '#ffeaa7', archmage: '#dfe6e9' };
         cCtx.strokeStyle = ringMap[enemyType]; cCtx.lineWidth = 2.5; cCtx.beginPath(); cCtx.arc(cx, cy, size + 3, 0, Math.PI * 2); cCtx.stroke();
         cCtx.fillStyle = starMap[enemyType]; cCtx.font = 'bold 10px sans-serif'; cCtx.fillText('★★', cx - 10, cy + 4);
-      } else if (enemyType === 'sage' || enemyType === 'thunder_lord') {
+      } else if (enemyType === 'sage' || enemyType === 'thunder_lord' || enemyType === 'soul_linker') {
         cCtx.strokeStyle = '#ffd700'; cCtx.lineWidth = 3; cCtx.beginPath(); cCtx.arc(cx, cy, size + 3, 0, Math.PI * 2); cCtx.stroke();
         cCtx.fillStyle = enemyType === 'sage' ? '#d4af37' : '#ffe600';
         cCtx.font = 'bold 9px sans-serif'; cCtx.fillText('★★★', cx - 13, cy + 3);
@@ -4510,7 +4590,36 @@
       });
     }
 
-    function takeDamage(enemy, dmg, sourceTower = null) {
+    function getSoulConnectedGroup(startEnemy) {
+      let visited = new Set([startEnemy]);
+      let queue = [startEnemy];
+      while (queue.length > 0) {
+        let curr = queue.shift();
+        if (curr.dead) continue;
+        // 找出 curr 自己牽的線，以及牽著 curr 的線
+        let neighbors = [];
+        if (curr.soulLinks) curr.soulLinks.forEach(t => { if (!t.dead) neighbors.push(t); });
+        enemies.forEach(other => {
+          if (!other.dead && other.soulLinks && other.soulLinks.includes(curr)) neighbors.push(other);
+        });
+        neighbors.forEach(nb => {
+          if (!visited.has(nb)) { visited.add(nb); queue.push(nb); }
+        });
+      }
+      return Array.from(visited).filter(e => !e.dead);
+    }
+
+    function applySharedHeal(targetEnemy, healAmount, color = '#50fa7b') {
+      if (targetEnemy.dead || healAmount <= 0) return;
+      let group = getSoulConnectedGroup(targetEnemy);
+      let perHeal = healAmount / group.length;
+      group.forEach(member => {
+        member.hp = Math.min(member.maxHp, member.hp + perHeal);
+        addFloatingText(member.x, member.y - 15, `+${Math.floor(perHeal)}`, color, 11);
+      });
+    }
+
+    function takeDamage(enemy, dmg, sourceTower = null, isShared = false) {
       if (enemy.dead || enemy.teleportState) return;
       if (enemy.isAbyssBoss && enemy.abyssAbsorbTimer > 0) {
         let healAmt = dmg * 0.40;
@@ -4554,6 +4663,14 @@
       let markBonus = (enemy.marks && enemy.marks.length > 0) ? 0.25 : 0;
       let finalDmg = dmg * baseTechMultiplier * (1 + overchargeTotalBonus + markBonus);
       if (enemy.type === 'sage' || enemy.type === 'thunder_lord') finalDmg *= 0.8; // 降低所受傷害 20%
+      if (!isShared) {
+        let group = getSoulConnectedGroup(enemy);
+        if (group.length > 1) {
+          let splitDmg = finalDmg / group.length;
+          group.forEach(member => takeDamage(member, splitDmg, sourceTower, true));
+          return;
+        }
+      }
       enemy.hp -= finalDmg; stats.totalDamage += finalDmg; window.stats = stats;
       
       if (sourceTower) {
@@ -5127,13 +5244,40 @@
             }
           }
 
+          // ★★★ 魂鏈使者技能【靈魂共鳴鏈】
+          if (e.type === 'soul_linker' && e.stunTimer <= 0) {
+            e.soulLinkTimer = (e.soulLinkTimer || 0) + dt * skillCdRate;
+            if (e.soulLinkTimer >= 5.0) {
+              e.soulLinkTimer = 0;
+              if (!e.soulLinks) e.soulLinks = [];
+              // 清理已死亡的連線
+              e.soulLinks = e.soulLinks.filter(t => !t.dead);
+              // 篩選 80px 內優先未連線且非自己的敵人，最多 10 名
+              let candidates = enemies.filter(other =>
+                !other.dead && other !== e &&
+                !e.soulLinks.includes(other) &&
+                !soulLinkProjectiles.some(p => p.linker === e && p.target === other) &&
+                Math.hypot(other.x - e.x, other.y - e.y) <= 80
+              );
+              candidates.sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
+              let picked = candidates.slice(0, 10);
+              if (picked.length > 0) {
+                playSoulLinkChargeSound();
+                addFloatingText(e.x, e.y - 20, '靈魂共鳴!', '#ffffff', 13);
+                picked.forEach(tgt => {
+                  soulLinkProjectiles.push({ linker: e, target: tgt, x: e.x, y: e.y, speed: 320 });
+                });
+              }
+            }
+          }
+
           // 1號/2號坦克自癒
           if ((e.type === 'heavy1' || e.type === 'heavy2') && e.stunTimer <= 0) {
             e.regenTimer = (e.regenTimer || 0) + dt * skillCdRate;
             if (e.regenTimer >= 1.0) {
               e.regenTimer = 0;
               e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.05);
-              addFloatingText(e.x, e.y - 12, '+', '#50fa7b', 14);
+              applySharedHeal(e, selfHealAmount, '#50fa7b');
             }
           }
 
@@ -5190,7 +5334,7 @@
                 if (!other.dead && Math.hypot(other.x - e.x, other.y - e.y) <= e.healRadius) {
                   let healAmount = other.maxHp * 0.15;
                   other.hp = Math.min(other.maxHp, other.hp + healAmount);
-                  addFloatingText(other.x, other.y - 15, `+${Math.floor(healAmount)}`, '#50fa7b');
+                  applySharedHeal(target, healAmount, '#50fa7b');
                 }
               });
               if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2) {
@@ -5304,6 +5448,32 @@
     // 更新光盾持續神聖音效
     updateLightShieldAmbience(activeSages.length > 0);
       if (isBlizzardActive) startBlizzardSound(); else stopBlizzardSound();
+
+      let totalActiveSoulLinks = 0;
+      enemies.forEach(en => {
+        if (en.soulLinks) {
+          en.soulLinks = en.soulLinks.filter(t => !t.dead);
+          if (!en.dead) totalActiveSoulLinks += en.soulLinks.length;
+        }
+      });
+      for (let i = soulLinkProjectiles.length - 1; i >= 0; i--) {
+        let sp = soulLinkProjectiles[i];
+        if (!sp.linker || sp.linker.dead || !sp.target || sp.target.dead) {
+          soulLinkProjectiles.splice(i, 1);
+          continue;
+        }
+        let dx = sp.target.x - sp.x, dy = sp.target.y - sp.y, dist = Math.hypot(dx, dy);
+        let step = sp.speed * dt;
+        if (dist <= step) {
+          if (!sp.linker.soulLinks) sp.linker.soulLinks = [];
+          if (!sp.linker.soulLinks.includes(sp.target)) sp.linker.soulLinks.push(sp.target);
+          soulLinkProjectiles.splice(i, 1);
+        } else {
+          sp.x += (dx / dist) * step;
+          sp.y += (dy / dist) * step;
+        }
+      }
+      updateSoulLinkHumSound(totalActiveSoulLinks > 0);
 
       let boss = enemies.find(e => isBossType(e.type));
       const bossHpContainer = document.getElementById('boss-hp-container');
@@ -5467,6 +5637,7 @@
               t.totalGoldEarned = (t.totalGoldEarned || 0) + earned;
               checkTowerPromotion(t);
               addFloatingText(t.x, t.y - 15, `+💰${earned}`, '#f1fa8c'); updateUI();
+              playSound('goldCoin');
             }
           }
           return;
@@ -6009,7 +6180,10 @@
         let totalCrystalsEarned = Math.round((waveCrystalBonus + starEnemyBonus) * crystalMult);
         let particleMult = 1 + getAbyssMatrixBonus('particleGain');
         let promotedTowerCount = towers.filter(t => t.isPromoted).length;
-        let earnedParticles = Math.round(promotedTowerCount * particleMult);
+        let earnedParticles = Math.round(promotedTowerCount * 2 * particleMult);
+        starParticles += earnedParticles;
+        window.starParticles = starParticles;
+
         starParticles += earnedParticles;
         window.starParticles = starParticles;
         
@@ -6017,7 +6191,7 @@
         if (talents.castleRegen.lv > 0) { hp = Math.min(maxHp, hp + talents.castleRegen.lv * 5); window.hp = hp; }
         
         let starRewardMsg = starEnemyBonus > 0 ? ` (包含擊殺 ${starEnemyBonus} 名1星敵人加成)` : '';
-        let promotedParticleMsg = promotedTowerCount > 0 ? ` 🌟+${promotedTowerCount} 星核微粒` : '';
+        let promotedParticleMsg = promotedTowerCount > 0 ? ` 🌟+${earnedParticles} 星核微粒` : '';
         showToast(`✨ 波次 ${currentWave} 通關！獲得 +${totalCrystalsEarned} 鑽石${starRewardMsg}${promotedParticleMsg}`, 'res');
 
         seenEnemyTypes.forEach(eType => {
@@ -6469,21 +6643,161 @@
     let cs = Math.max(3, 5 * scale); ctx.fillStyle = '#7a4b1c';
     ctx.fillRect(-half, -half, cs, cs); ctx.fillRect(half - cs, -half, cs, cs); ctx.fillRect(-half, half - cs, cs, cs); ctx.fillRect(half - cs, half - cs, cs, cs);
     ctx.restore();
+    } else if (type === 'gold') {
+    // 煉金天平聖殿：八角金紋石座、雙層反向旋轉金幣光輪與中央脈動熔金核心
+    ctx.save(); ctx.translate(x, y);
+    let baseGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius);
+    baseGrad.addColorStop(0, '#78350f'); baseGrad.addColorStop(0.75, '#451a03'); baseGrad.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = baseGrad;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      let a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      let px = Math.cos(a) * radius, py = Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    // 雙層反向旋轉金幣光輪
+    [1, -1].forEach((dir, idx) => {
+      ctx.save();
+      ctx.rotate(nowSec * 1.8 * dir);
+      let ringR = radius * (idx === 0 ? 0.76 : 0.54);
+      ctx.strokeStyle = idx === 0 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(245, 158, 11, 0.9)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    });
+
+    // 中央脈動熔金核心
+    let pulseR = radius * (0.34 + Math.sin(nowSec * 5) * 0.05);
+    ctx.shadowColor = '#fde047'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.arc(0, 0, pulseR, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#92400e'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('$', 0, 0.5);
+    ctx.restore();
+
+  } else if (type === 'inferno') {
+    // 深淵熔核尖塔：黑曜石三爪外裝甲、暗紅熔岩導流槽與懸浮脈動烈焰核心
+    let stage = towerObj ? (towerObj.infernoStage || 0) : 0;
+    let pulseFreq = 4 + stage * 4;
+    let coreColor = stage === 2 ? '#ffffff' : (stage === 1 ? '#fde047' : '#fb923c');
+    ctx.save(); ctx.translate(x, y);
+
+    // 暗紅熔岩底座與導流槽
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2; ctx.stroke();
+
+    for (let k = 0; k < 3; k++) {
+      let ang = nowSec * 0.6 + (k * Math.PI * 2) / 3;
+      ctx.save(); ctx.rotate(ang);
+      // 熔岩導流槽
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(radius * 0.9, 0); ctx.stroke();
+      // 黑曜石外裝甲爪
+      ctx.fillStyle = '#292524'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.45, -4); ctx.lineTo(radius * 1.05, -2.5);
+      ctx.lineTo(radius * 1.05, 2.5); ctx.lineTo(radius * 0.45, 4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 懸浮脈動烈焰核心
+    let coreR = radius * (0.36 + Math.sin(nowSec * pulseFreq) * (0.05 + stage * 0.03));
+    ctx.shadowColor = '#ff4500'; ctx.shadowBlur = 10 + stage * 5;
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(0, 0, coreR * 1.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = coreColor;
+    ctx.beginPath(); ctx.arc(0, 0, coreR * 0.75, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
   } else if (type === 'overcharge') {
+    // 量子共振矩陣：深藍星紋底座、雙層反向旋轉電磁環與中央高壓電漿能量球
     let isBright = towerObj && towerObj.isOvercharged;
-    let baseColor = isBright ? '#00e5ff' : '#0033aa';
-    ctx.fillStyle = baseColor; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2; ctx.stroke();
     let prog = towerObj ? (towerObj.chargeProgress || 0) : 0;
-    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, radius + 3, -Math.PI/2, -Math.PI/2 + (Math.PI*2 * prog)); ctx.stroke();
+    ctx.save(); ctx.translate(x, y);
+
+    // 深藍星紋底座
+    let bg = ctx.createRadialGradient(0, 0, 2, 0, 0, radius);
+    bg.addColorStop(0, '#1e3a8a'); bg.addColorStop(1, '#090d16');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = isBright ? '#38bdf8' : '#1d4ed8'; ctx.lineWidth = 2; ctx.stroke();
+
+    // 雙層反向旋轉電磁環
+    [1, -1].forEach((dir, idx) => {
+      ctx.save();
+      ctx.rotate(nowSec * (isBright ? 4.5 : 2.0) * dir);
+      let rr = radius * (idx === 0 ? 0.78 : 0.55);
+      ctx.strokeStyle = isBright ? '#7dd3fc' : '#3b82f6';
+      ctx.lineWidth = 1.6;
+      for (let a = 0; a < 3; a++) {
+        let sa = (a * Math.PI * 2) / 3;
+        ctx.beginPath(); ctx.arc(0, 0, rr, sa, sa + Math.PI * 0.42); ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    // 隨蓄能比例動態擴張電弧與中央電漿球
+    let plasmaR = radius * (0.24 + prog * 0.22);
+    if (prog > 0.1 || isBright) {
+      ctx.strokeStyle = isBright ? '#ffffff' : '#38bdf8';
+      ctx.lineWidth = 1.3;
+      let arcCount = isBright ? 6 : Math.max(2, Math.floor(prog * 5));
+      for (let k = 0; k < arcCount; k++) {
+        let ang = nowSec * 7 + (k * Math.PI * 2) / arcCount;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang + 0.2) * (plasmaR + 4), Math.sin(ang + 0.2) * (plasmaR + 4));
+        ctx.lineTo(Math.cos(ang) * (radius * 0.85), Math.sin(ang) * (radius * 0.85));
+        ctx.stroke();
+      }
+    }
+    ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = isBright ? 14 : 8;
+    ctx.fillStyle = isBright ? '#ffffff' : '#00b4d8';
+    ctx.beginPath(); ctx.arc(0, 0, plasmaR, 0, Math.PI * 2); ctx.fill();
+
+    // 外圈蓄能進度條
+    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, radius + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog); ctx.stroke();
+    ctx.restore();
+
   } else if (type === 'singularity') {
-    ctx.fillStyle = '#0d1412'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#00ff66'; ctx.lineWidth = 2; ctx.stroke();
-    drawSingularityEnergyBall(ctx, x, y, radius * 0.56, 1.0);
-  } else {
+    // 星界重力井：暗綠星界重力環、扭曲吸積盤微粒漩渦與中央吞噬奇點核心
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#050b08';
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#059669'; ctx.lineWidth = 2; ctx.stroke();
+
+    // 扭曲吸積盤微粒漩渦
+    ctx.save(); ctx.rotate(-nowSec * 2.4);
+    for (let arm = 0; arm < 3; arm++) {
+      ctx.beginPath();
+      for (let s = 0; s <= 12; s++) {
+        let t = s / 12;
+        let dist = radius * 0.9 * (1 - t);
+        let ang = (arm * Math.PI * 2) / 3 + t * 2.5;
+        let px = Math.cos(ang) * dist, py = Math.sin(ang) * dist;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.75)';
+      ctx.lineWidth = 1.6; ctx.stroke();
+    }
+    ctx.restore();
+
+    // 暗綠星界重力環
+    ctx.strokeStyle = '#34d399'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // 中央吞噬奇點核心
+    drawSingularityEnergyBall(ctx, x, y, radius * 0.48, 1.0);
+    } else {
     ctx.fillStyle = tInfo.color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-    if (type === 'inferno') { ctx.fillStyle = '#ffff00'; ctx.beginPath(); ctx.arc(x, y, radius*0.4, 0, Math.PI*2); ctx.fill(); }
-    else if (type === 'gold') { ctx.fillStyle = '#000'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('$', x - 4, y + 4); }
   }
 }
 
@@ -6657,6 +6971,40 @@
          ctx.lineWidth = 3;
          ctx.stroke();
         }
+        ctx.restore();
+      });
+
+      const linkFlowT = performance.now() * 0.0025;
+      enemies.forEach(linker => {
+        if (linker.dead || !linker.soulLinks || linker.soulLinks.length === 0) return;
+        linker.soulLinks.forEach(tgt => {
+          if (tgt.dead) return;
+          ctx.save();
+          ctx.shadowColor = '#ffffff';
+          ctx.shadowBlur = 10;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(linker.x, linker.y); ctx.lineTo(tgt.x, tgt.y); ctx.stroke();
+          // 白色光輝持續流轉粒子
+          for (let p = 0; p < 3; p++) {
+            let t = (linkFlowT + p / 3) % 1;
+            let px = linker.x + (tgt.x - linker.x) * t;
+            let py = linker.y + (tgt.y - linker.y) * t;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(px, py, 2.8, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        });
+      });
+      soulLinkProjectiles.forEach(sp => {
+        ctx.save();
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(sp.linker.x, sp.linker.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       });
       
