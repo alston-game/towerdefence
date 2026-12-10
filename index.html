@@ -4230,7 +4230,7 @@
           if (!e.lightShieldImmune && !(e.immuneTimer > 0)) {
             let revEff = e.reversalEffectiveness !== undefined
               ? e.reversalEffectiveness
-              : ((e.type === 'sage' || e.type === 'thunder_lord') ? 0.6
+              : ((e.type === 'sage' || e.type === 'thunder_lord' || e.type === 'soul_linker') ? 0.6
               : ((e.type === 'general' || e.type === 'mage' || e.type === 'archmage') ? 0.8 : 1.0));
             let actualRev = revDuration * revEff;
             if (actualRev > 0) {
@@ -5276,10 +5276,11 @@
             e.regenTimer = (e.regenTimer || 0) + dt * skillCdRate;
             if (e.regenTimer >= 1.0) {
               e.regenTimer = 0;
-              e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.05);
+              let selfHealAmount = e.maxHp * 0.05;
               applySharedHeal(e, selfHealAmount, '#50fa7b');
             }
           }
+
 
           // 祭司祝福
           if (e.type === 'monk' && e.stunTimer <= 0) {
@@ -5327,21 +5328,20 @@
 
           // 牧師治癒
           if (e.type === 'priest' && e.stunTimer <= 0) {
-            e.healTimer += dt * skillCdRate;
-            if (e.healTimer >= 5.0) {
-              e.healTimer = 0;
-              enemies.forEach(other => {
-                if (!other.dead && Math.hypot(other.x - e.x, other.y - e.y) <= e.healRadius) {
-                  let healAmount = other.maxHp * 0.15;
-                  other.hp = Math.min(other.maxHp, other.hp + healAmount);
-                  applySharedHeal(target, healAmount, '#50fa7b');
-                }
-              });
-              if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2) {
-                activeVisualEffects.push({ type: 'healPulse', x: e.x, y: e.y, r: e.healRadius, life: 0.5, maxLife: 0.5 });
+          e.healTimer += dt * skillCdRate;
+          if (e.healTimer >= 5.0) {
+            e.healTimer = 0;
+            enemies.forEach(other => {
+              if (!other.dead && Math.hypot(other.x - e.x, other.y - e.y) <= e.healRadius) {
+                let healAmount = other.maxHp * 0.15;
+                applySharedHeal(other, healAmount, '#50fa7b');
               }
+            });
+            if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2) {
+              activeVisualEffects.push({ type: 'healPulse', x: e.x, y: e.y, r: e.healRadius, life: 0.5, maxLife: 0.5 });
             }
           }
+        }
 
           // 一般 BOSS 技能
           if (e.type === 'boss' && !e.isAbyssBoss && e.stunTimer <= 0) {
