@@ -3145,14 +3145,16 @@
 
     function closeEnemyIntro() { document.getElementById('enemy-intro-popup').style.display = 'none'; }
 
-    function addFloatingText(x, y, text, color = '#fff', fontSize = 12) {
-      let mode = gameSettings.dmgNumMode;
-      if (mode === 5) return; // 不顯示
-      if (mode === 1 && Math.random() > 0.75) return; // 只顯示75%
-      if (mode === 2 && Math.random() > 0.50) return; // 只顯示50%
-      if (mode === 3 && Math.random() > 0.25) return; // 只顯示25%
-      if (mode === 4 && Math.random() > 0.10) return; // 只顯示10%
-
+    function addFloatingText(x, y, text, color = '#fff', fontSize = 12, force = false) {
+      // force=true 時不受傷害數字顯示量設定影響（例如點金之塔的金幣提示）
+      if (!force) {
+        let mode = gameSettings.dmgNumMode;
+        if (mode === 5) return; // 不顯示
+        if (mode === 1 && Math.random() > 0.75) return; // 只顯示75%
+        if (mode === 2 && Math.random() > 0.50) return; // 只顯示50%
+        if (mode === 3 && Math.random() > 0.25) return; // 只顯示25%
+        if (mode === 4 && Math.random() > 0.10) return; // 只顯示10%
+      }
       floatingTexts.push({ x, y, text, color, alpha: 1.0, fontSize });
     }
 
@@ -5100,7 +5102,7 @@
         }
 
         processKnockback(e, dt);
-        if (e.immuneTimer > 0) e.immuneTimer -= dt;
+        if (e.immuneTimer > 0) e.immuneTimer = Math.max(0, e.immuneTimer - dt);
         if (e.stunTimer > 0) e.stunTimer -= dt;
 
         // 狂暴判定（一般 Boss 為 20%，深淵 Boss 為 25%）：
@@ -5727,7 +5729,7 @@
             t.totalGoldEarned =(t.totalGoldEarned || 0) + earned;
 
             checkTowerPromotion(t);
-            addFloatingText(t.x, t.y - 15, `+💰${earned}`, '#f1fa8c');
+            addFloatingText(t.x, t.y - 15, `+💰${earned}`, '#f1fa8c', 12, true);
 
             updateUI();
             playSound('goldCoin');
@@ -5970,7 +5972,7 @@
             let spawnY = t.type === 'cannon' ? t.y + Math.sin(fireAngle) * 18 : t.y;
 
             projectiles.push({
-              x: spawnX, y: spawnY, target, type: t.type, speed: 420,
+              x: spawnX, y: spawnY, target, type: t.type, speed: 420 * (t.type === 'frost' && isTowerOverdriveActive(t) ? 2 : 1),
               baseDmg: TOWER_TYPES[t.type].damage * (1 + (effectiveDmgLv - 1) * 0.1),
               specLv: effectiveSpecLv, srcX: t.x, srcY: t.y, srcTower: t, isPromoted: t.isPromoted,
               angle: fireAngle, rot: Math.random() * Math.PI * 2, partType: randomPart
@@ -6836,7 +6838,7 @@
 
     // 2. 緩慢旋轉的冰藍六芒星符文陣
     ctx.save();  
-    ctx.rotate(nowSec * (towerObj && isTowerOverdriveActive(towerObj)) ? 28 : 0.8);
+    ctx.rotate(nowSec * (isTowerOverdriveActive(towerObj) ? 3.2 : 0.8));
     ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
     ctx.lineWidth = 1.2;
     for (let tri = 0; tri < 2; tri++) {
@@ -6853,8 +6855,9 @@
     ctx.restore();
 
     // 3. 外圍三顆懸浮小冰稜
+    const orbRotationSpeed = isTowerOverdriveActive(towerObj) ? 6.4 : 1.6;
     for (let k = 0; k < 3; k++) {
-      let orbA = -nowSec * 1.6 + (k * Math.PI * 2) / 3;
+      let orbA = -nowSec * orbRotationSpeed + (k * Math.PI * 2) / 3;
       let ox = Math.cos(orbA) * (radius * 0.68);
       let oy = Math.sin(orbA) * (radius * 0.68);
       ctx.fillStyle = '#e0f2fe';
@@ -7737,7 +7740,7 @@ projectiles.forEach(p => {
  
   if (p.type === 'overdriveArrow') {
     ctx.save();
-    ctx.translate(p.x, p.y);
+    // 外層已經 translate(p.x, p.y)，不可再次平移，否則箭矢會出現在錯誤座標
     const perpendicular = p.angle + Math.PI / 2;
     // 五支箭矢同時飛行
     for (let a = -2; a <= 2; a++) {
