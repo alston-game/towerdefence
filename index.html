@@ -3815,7 +3815,8 @@
         document.getElementById('tu-rng-lv').innerText = curRngLv + (odBonus ? '⚡' : '');
         document.getElementById('tu-rng-cost').innerText = Math.floor(getUpgradeCost(40, 1.5, selectedTower.rngLv) * upgMult);
 
-        document.getElementById('tu-spd-val').innerText = `${((1 / tInfo.cd) * (1 + (curSpdLv - 1) * 0.05) * atkSpdMult).toFixed(2)}/s`;
+        const towerOverdriveSpeedMult = (selectedTower.type === 'knockback' && isTowerOverdriveActive(selectedTower)) ? 0.5 : 1;
+        document.getElementById('tu-spd-val').innerText = `${((1 / tInfo.cd) * (1 + (curSpdLv - 1) * 0.05) * atkSpdMult * towerOverdriveSpeedMult).toFixed(2)}/s`;
         document.getElementById('tu-spd-lv').innerText = curSpdLv + (odBonus ? '⚡' : '');
         document.getElementById('tu-spd-cost').innerText = Math.floor(getUpgradeCost(60, 1.5, selectedTower.spdLv) * upgMult);
 
@@ -5765,6 +5766,8 @@
           (TOWER_TYPES[t.type].cd / ((1 + (effectiveSpdLv - 1) * 0.05) * atkSpdMult)) / speedMult;
         // 超能寒冰法塔：攻擊速度4倍
         if (t.type === 'frost' && isTowerOverdriveActive(t)) curCd /= 4;
+        // 超能震盪重錘：攻擊速度減半（冷卻時間加倍）
+        if (t.type === 'knockback' && isTowerOverdriveActive(t)) curCd *= 2;
 
         let rangeMult = 1 + getAbyssMatrixBonus('range');
         let curRange = TOWER_TYPES[t.type].range * (1 + (effectiveRngLv - 1) * 0.05) * rangeMult;
@@ -5852,40 +5855,58 @@
           if (t.hammerRot === undefined) t.hammerRot = 0;
           if (t.quakeStage === undefined) t.quakeStage = 0;
 
+          // 冷卻在收縮／復原動畫期間也持續累積，避免動畫時間額外拉長攻擊週期。
+          t.cooldown += dt;
+
           if (t.hammerState === 'idle') {
-            t.hammerScale = 1.0; t.hammerRot = 0; t.cooldown += dt;
+            t.hammerScale = 1.0; t.hammerRot = 0;
 
             if (isTowerOverdriveActive(t)) {
-              const quakeTargets = enemies.filter(e => !e.dead && !e.teleportState &&
-                Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
-              if (quakeTargets.length > 0) {
-                const baseDmg = TOWER_TYPES.knockback.damage * (1 + (effectiveDmgLv - 1) * 0.1);
-                const kbDist = 5 + (effectiveSpecLv - 1);
-                if (t.quakeStage < 1 && t.cooldown >= curCd * 0.34) {
-                  t.quakeStage = 1;
-                  t.quakeCrackAngles = Array.from({ length: 9 }, () => Math.random() * Math.PI * 2);
-                  const quakeFx = {
-                    type: 'hammerQuakeCracks', x: t.x, y: t.y,
-                    angles: t.quakeCrackAngles.slice(), radius: curRange,
-                    life: Math.max(0.05, curCd * 0.66), maxLife: Math.max(0.05, curCd * 0.66),
-                    fadeDuration: Math.max(0.05, curCd * 0.16), fading: false,
-                    isPromoted: t.isPromoted
-                  };
-                  t.quakeEffectRef = quakeFx;
-                  activeVisualEffects.push(quakeFx);
-                  applyQuakeCrackHit(t, t.quakeCrackAngles, curRange, baseDmg, kbDist);
+              const baseDmg = TOWER_TYPES.knockback.damage * (1 + (effectiveDmgLv - 1) * 0.1);
+              const kbDist = 5 + (effectiveSpecLv - 1);
+
+              // 進度 34%（剩餘約 66%）：九道裂痕以近似等角度散開。
+              if (t.quakeStage < 1 && t.cooldown >= curCd * 0.34) {
+                t.quakeStage = 1;
+                const rotation = Math.random() * Math.PI * 2;
+                t.quakeCrackAngles = Array.from({ length: 9 }, (_, i) =>
+                  rotation + i * (Math.PI * 2 / 9) + (Math.random() - 0.5) * 0.12
+                );
+                const quakeFx = {
+                  type: 'hammerQuakeCracks', x: t.x, y: t.y,
+                  angles: t.quakeCrackAngles.slice(), radius: curRange,
+                  life: Math.max(0.05, curCd * 0.66), maxLife: Math.max(0.05, curCd * 0.66),
+                  fadeDuration: Math.max(0.05, curCd * 0.16), fading: false,
+                  growthDuration: 0.13, growthStartLife: Math.max(0.05, curCd * 0.66),
+                  growthFromRadius: 0, growthToRadius: curRange,
+                  isPromoted: t.isPromoted
+                };
+                t.quakeEffectRef = quakeFx;
+                activeVisualEffects.push(quakeFx);
+                applyQuakeCrackHit(t, t.quakeCrackAngles, curRange, baseDmg, kbDist);
+              }
+
+              // 進度 67%（剩餘約 33%）：原裂痕向外延伸至兩倍射程。
+              if (t.quakeStage < 2 && t.cooldown >= curCd * 0.67) {
+                t.quakeStage = 2;
+                if (!t.quakeCrackAngles || !t.quakeCrackAngles.length) {
+                  const rotation = Math.random() * Math.PI * 2;
+                  t.quakeCrackAngles = Array.from({ length: 9 }, (_, i) =>
+                    rotation + i * (Math.PI * 2 / 9) + (Math.random() - 0.5) * 0.12
+                  );
                 }
-                if (t.quakeStage < 2 && t.cooldown >= curCd * 0.67) {
-                  t.quakeStage = 2;
-                  if (!t.quakeCrackAngles || !t.quakeCrackAngles.length) {
-                    t.quakeCrackAngles = Array.from({ length: 9 }, () => Math.random() * Math.PI * 2);
-                  }
-                  if (t.quakeEffectRef) t.quakeEffectRef.radius = curRange * 2;
-                  applyQuakeCrackHit(t, t.quakeCrackAngles, curRange * 2, baseDmg * 2, kbDist * 2);
+                if (t.quakeEffectRef) {
+                  t.quakeEffectRef.growthFromRadius = curRange;
+                  t.quakeEffectRef.growthToRadius = curRange * 2;
+                  t.quakeEffectRef.growthStartLife = t.quakeEffectRef.life;
+                  t.quakeEffectRef.radius = curRange * 2;
                 }
-                if (t.quakeStage >= 1 && t.cooldown >= curCd * 0.84 && t.quakeEffectRef) {
-                  t.quakeEffectRef.fading = true;
-                }
+                applyQuakeCrackHit(t, t.quakeCrackAngles, curRange * 2, baseDmg * 2, kbDist * 2);
+              }
+
+              // 進度 84%（剩餘約 16%）：開始淡出，並在週期結束前消失。
+              if (t.quakeStage >= 1 && t.cooldown >= curCd * 0.84 && t.quakeEffectRef) {
+                t.quakeEffectRef.fading = true;
               }
             } else {
               t.quakeStage = 0;
@@ -5893,12 +5914,20 @@
               t.quakeEffectRef = null;
             }
 
-            if (t.cooldown >= curCd && enemies.some(e => !e.dead && !e.teleportState && Math.hypot(e.x - t.x, e.y - t.y) <= curRange)) {
-              t.cooldown = 0; t.quakeStage = 0; t.quakeCrackAngles = null; t.quakeEffectRef = null;
-              t.hammerState = 'shrinking';
+            if (t.cooldown >= curCd) {
+              const hasTarget = enemies.some(e => !e.dead && !e.teleportState &&
+                Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
+              if (hasTarget) {
+                t.cooldown = 0; t.quakeStage = 0; t.quakeCrackAngles = null; t.quakeEffectRef = null;
+                t.hammerState = 'shrinking';
+              } else {
+                // 沒有敵人時也結束本輪計時，避免 quakeStage 殘留而讓下一次裂痕被跳過。
+                t.cooldown = 0; t.quakeStage = 0; t.quakeCrackAngles = null; t.quakeEffectRef = null;
+              }
             }
           } else if (t.hammerState === 'shrinking') {
-            t.hammerScale -= (0.35 / Math.min(0.1, curCd * 0.2)) * dt;
+            const shrinkDuration = Math.max(0.05, Math.min(0.1, curCd * 0.2));
+            t.hammerScale -= (0.35 / shrinkDuration) * dt;
             if (t.hammerScale <= 0.65) {
               t.hammerScale = 0.65; t.hammerState = 'recovering'; playSound('hammerImpact');
               let baseDmg = TOWER_TYPES.knockback.damage * (1 + (effectiveDmgLv - 1) * 0.1), kbDist = 5 + (effectiveSpecLv - 1);
@@ -5911,14 +5940,14 @@
               playSound('gearRotate');
             }
           } else if (t.hammerState === 'recovering') {
-            let recoverDuration = Math.max(0.2, curCd * 0.7);
+            // 復原動畫縮短至冷卻時間的 20%，不再額外拖慢實際攻擊頻率。
+            let recoverDuration = Math.max(0.05, curCd * 0.2);
             t.hammerScale += (0.35 / recoverDuration) * dt;
             t.hammerRot += (Math.PI * 2 / recoverDuration) * dt;
             if (t.hammerScale >= 1.0) { t.hammerScale = 1.0; t.hammerRot = 0; t.hammerState = 'idle'; }
           }
           return;
         }
-
         let inRangeEnemies = enemies.filter(e => !e.dead && !e.teleportState && Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
         if (inRangeEnemies.length > 0) {
           inRangeEnemies.sort((a, b) => (a.pathIndex !== b.pathIndex ? b.pathIndex - a.pathIndex : Math.hypot(path[a.pathIndex + 1]?.x - a.x || 0, path[a.pathIndex + 1]?.y - a.y || 0) - Math.hypot(path[b.pathIndex + 1]?.x - b.x || 0, path[b.pathIndex + 1]?.y - b.y || 0)));
@@ -7330,7 +7359,7 @@
       
       drawPortal(ctx, path[0].x, path[0].y); drawCastle(ctx, 930, 300);
 
-      let rangeMult = 1 + getAbyssMatrixBonus('range'); //
+      let rangeMult = 1 + getAbyssMatrixBonus('range'); // 👈 在 towers.forEach(t => { 前方補上這行
       towers.forEach(t => {
         if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2) {
           if (t.drumTimer > 0) {
@@ -7380,6 +7409,75 @@
         cannonExplosions.forEach(ex => { ctx.fillStyle = `rgba(255, 68, 68, ${ex.alpha})`; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2); ctx.fill(); });
         shockwaves.forEach(sw => { ctx.strokeStyle = `rgba(255, 85, 85, ${sw.alpha})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke(); });
         bossBeams.forEach(bm => { ctx.strokeStyle = `rgba(255, 0, 255, ${bm.alpha})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke(); });
+      }
+
+      // 震盪重錘裂痕：先於大魔導師陣法與敵人繪製，確保位於其下方。
+      if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
+        activeVisualEffects.forEach(ve => {
+          if (ve.type !== 'hammerQuakeCracks') return;
+          const fadeAlpha = ve.fading
+            ? Math.max(0, Math.min(1, ve.life / ve.fadeDuration))
+            : 0.9;
+          const growthProgress = Math.max(0, Math.min(1,
+            ((ve.growthStartLife ?? ve.maxLife) - ve.life) / (ve.growthDuration || 0.13)
+          ));
+          const drawRadius = (ve.growthFromRadius || 0) +
+            ((ve.growthToRadius ?? ve.radius) - (ve.growthFromRadius || 0)) * growthProgress;
+          if (drawRadius <= 1) return;
+
+          ctx.save();
+          ctx.globalAlpha = fadeAlpha;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          // 傷害範圍最外緣：半透明暗紅細圈。
+          ctx.strokeStyle = 'rgba(105, 0, 12, 0.42)';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath(); ctx.arc(ve.x, ve.y, drawRadius + 18, 0, Math.PI * 2); ctx.stroke();
+
+          ve.angles.forEach((angle, index) => {
+            const points = [];
+            const segments = 12;
+            for (let j = 0; j <= segments; j++) {
+              const ratio = j / segments;
+              const jitter = (j === 0 || j === segments) ? 0 :
+                Math.sin((index + 1) * 17 + j * 11) * (2 + ratio * 5);
+              points.push({
+                x: ve.x + Math.cos(angle) * drawRadius * ratio - Math.sin(angle) * jitter,
+                y: ve.y + Math.sin(angle) * drawRadius * ratio + Math.cos(angle) * jitter
+              });
+            }
+            // 暗紅裂縫外暈與鮮紅核心。
+            ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y);
+            points.slice(1).forEach(pt => ctx.lineTo(pt.x, pt.y));
+            ctx.strokeStyle = 'rgba(105, 0, 10, 0.9)'; ctx.lineWidth = 5.5; ctx.stroke();
+            ctx.strokeStyle = 'rgba(235, 28, 42, 0.96)'; ctx.lineWidth = 2.6; ctx.stroke();
+            ctx.strokeStyle = 'rgba(255, 105, 105, 0.72)'; ctx.lineWidth = 0.8; ctx.stroke();
+
+            // 分支隨距離增加：越靠外圍分岔越密集。
+            for (let seg = 3; seg <= 10; seg++) {
+              const branchCount = Math.max(1, Math.floor((seg - 2) / 2));
+              for (let side of [-1, 1]) {
+                for (let b = 0; b < branchCount; b++) {
+                  const seed = index * 131 + seg * 29 + b * 17 + (side > 0 ? 7 : 0);
+                  const fraction = seg / segments;
+                  const start = points[seg];
+                  const branchAngle = angle + side * (0.42 + ((Math.sin(seed * 12.31) + 1) * 0.5) * 0.55);
+                  const length = drawRadius * (0.025 + fraction * 0.075) * (0.72 + ((Math.cos(seed * 4.73) + 1) * 0.14));
+                  const bend = length * 0.48;
+                  const midX = start.x + Math.cos(branchAngle) * bend + Math.cos(branchAngle + 1.1) * bend * 0.18;
+                  const midY = start.y + Math.sin(branchAngle) * bend + Math.sin(branchAngle + 1.1) * bend * 0.18;
+                  const endX = start.x + Math.cos(branchAngle) * length;
+                  const endY = start.y + Math.sin(branchAngle) * length;
+                  ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(midX, midY); ctx.lineTo(endX, endY);
+                  ctx.strokeStyle = 'rgba(105, 0, 10, 0.88)'; ctx.lineWidth = 3.1; ctx.stroke();
+                  ctx.strokeStyle = 'rgba(235, 28, 42, 0.9)'; ctx.lineWidth = 1.35; ctx.stroke();
+                }
+              }
+            }
+          });
+          ctx.restore();
+        });
       }
 
       // 繪製大魔導師五芒星陣法（圖層位於所有敵人之下）
@@ -7841,28 +7939,6 @@
           } else if (ve.type === 'hammerSlamWave' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
             ctx.strokeStyle = ve.isPromoted ? `rgba(255, 215, 0, ${alpha})` : `rgba(255, 184, 108, ${alpha})`;
             ctx.lineWidth = ve.isPromoted ? 6 : 4; ctx.beginPath(); ctx.arc(ve.x, ve.y, ve.maxR * (1 - alpha), 0, Math.PI * 2); ctx.stroke();
-          } else if (ve.type === 'hammerQuakeCracks' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
-            const quakeAlpha = ve.fading ? Math.max(0, Math.min(1, ve.life / ve.fadeDuration)) : 0.88;
-            ctx.save();
-            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            ve.angles.forEach((angle, index) => {
-              const endX = ve.x + Math.cos(angle) * ve.radius;
-              const endY = ve.y + Math.sin(angle) * ve.radius;
-              const segments = 8;
-              ctx.beginPath(); ctx.moveTo(ve.x, ve.y);
-              for (let j = 1; j <= segments; j++) {
-                const ratio = j / segments;
-                const jitter = (j === segments ? 0 : Math.sin((index + 1) * 17 + j * 11) * 5);
-                const px = ve.x + Math.cos(angle) * ve.radius * ratio - Math.sin(angle) * jitter;
-                const py = ve.y + Math.sin(angle) * ve.radius * ratio + Math.cos(angle) * jitter;
-                ctx.lineTo(px, py);
-              }
-              ctx.strokeStyle = `rgba(255, 184, 108, ${quakeAlpha})`;
-              ctx.lineWidth = ve.isPromoted ? 4 : 3; ctx.stroke();
-              ctx.strokeStyle = `rgba(255, 235, 190, ${quakeAlpha * 0.65})`;
-              ctx.lineWidth = 1.2; ctx.stroke();
-            });
-            ctx.restore();
           } else if (ve.type === 'blizzard' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
             ctx.fillStyle = `rgba(139, 233, 253, ${alpha * 0.25})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.fillStyle = '#ffffff';
@@ -8623,12 +8699,14 @@ projectiles.forEach(p => {
           startWave();
           return;
         }
+
         // [Space 空白鍵] 暫停 / 繼續遊戲
         if (e.code === 'Space' || e.key === ' ') {
           e.preventDefault();
           togglePause();
           return;
         }
+
         // [F] 切換遊戲倍速 (1x / 2x / 4x / 8x)
         if (key === 'f') {
           e.preventDefault();
