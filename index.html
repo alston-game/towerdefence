@@ -6836,7 +6836,7 @@
 
     // 2. 緩慢旋轉的冰藍六芒星符文陣
     ctx.save();  
-    ctx.rotate(nowSec * (towerObj && isTowerOverdriveActive(towerObj) ? 28 : 0.8);
+    ctx.rotate(nowSec * (towerObj && isTowerOverdriveActive(towerObj)) ? 28 : 0.8);
     ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
     ctx.lineWidth = 1.2;
     for (let tri = 0; tri < 2; tri++) {
@@ -7949,7 +7949,6 @@ projectiles.forEach(p => {
         ctx.font = `bold ${ft.fontSize || 12}px sans-serif`;
         ctx.fillText(ft.text, ft.x - 10, ft.y); ctx.globalAlpha = 1.0;
       });
-    }
 
     function triggerGameOver() {
       isPaused = true;
