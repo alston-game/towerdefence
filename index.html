@@ -7319,7 +7319,7 @@
       // ⚡ 超能重型砲塔：地面火海繪圖
       // 必須位於敵人繪製之前
       // ==========================================
-      if (gameSettings.vfxMode !== 3) 
+      if (gameSettings.vfxMode !== 3) {
         overdriveFireZones.forEach(zone => {
           const alpha = Math.min(
             1, zone.life / 0.8, zone.life / 6
