@@ -1875,6 +1875,67 @@
         !tower.thunderSuppressed
       );
     }
+
+    // 特斯拉電塔：建立一次完整的連鎖雷電（主攻擊與額外雷電共用）。
+    function launchTeslaChainAttack(tower, firstTarget, effectiveDmgLv, effectiveSpecLv) {
+      if (!tower || !firstTarget || firstTarget.dead || firstTarget.teleportState) return;
+      const jumpsMax = effectiveSpecLv + 1;
+      const baseDmg = TOWER_TYPES.tesla.damage * (1 + (effectiveDmgLv - 1) * 0.1);
+      const chainTargets = [firstTarget];
+      let currentTarget = firstTarget;
+      for (let j = 1; j < jumpsMax; j++) {
+        const candidates = enemies.filter(e =>
+          !e.dead && !e.teleportState && !chainTargets.includes(e) &&
+          Math.hypot(e.x - currentTarget.x, e.y - currentTarget.y) <= 130
+        );
+        if (!candidates.length) break;
+        candidates.sort((a, b) =>
+          Math.hypot(a.x - currentTarget.x, a.y - currentTarget.y) -
+          Math.hypot(b.x - currentTarget.x, b.y - currentTarget.y)
+        );
+        currentTarget = candidates[0];
+        chainTargets.push(currentTarget);
+      }
+      activeVisualEffects.push({
+        type: 'teslaChainProcess', tower, targets: chainTargets,
+        currentIndex: 0, timer: -0.2, interval: 0.2,
+        baseDmg, arcs: [], isPromoted: tower.isPromoted
+      });
+    }
+
+    // 震盪重錘：沿固定隨機方向的裂痕造成傷害與擊退。
+    function applyQuakeCrackHit(tower, angles, reach, damage, knockbackDistance) {
+      const hitEnemies = new Set();
+      const halfWidth = 18;
+      enemies.forEach(enemy => {
+        if (enemy.dead || enemy.teleportState) return;
+        const dx = enemy.x - tower.x, dy = enemy.y - tower.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance > reach + halfWidth) return;
+        for (const angle of angles) {
+          const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+          const across = Math.abs(-dx * Math.sin(angle) + dy * Math.cos(angle));
+          if (along >= -halfWidth && along <= reach && across <= halfWidth) {
+            if (!hitEnemies.has(enemy)) {
+              hitEnemies.add(enemy);
+              takeDamage(enemy, damage, tower);
+              applyKnockback(enemy, knockbackDistance);
+            }
+            break;
+          }
+        }
+      });
+    }
+
+    // 地獄之塔：射線命中點周圍 30px 的範圍傷害。
+    function applyInfernoAreaDamage(impactX, impactY, damage, sourceTower) {
+      enemies.forEach(enemy => {
+        if (!enemy.dead && !enemy.teleportState &&
+            Math.hypot(enemy.x - impactX, enemy.y - impactY) <= 30) {
+          takeDamage(enemy, damage, sourceTower);
+        }
+      });
+    }
     // 設定敵人燃燒狀態
     function applyOverdriveBurn(enemy, damage, sourceTower) {
       if (!enemy || enemy.dead || enemy.teleportState) return;
@@ -3703,8 +3764,7 @@
       if (!selectedTower || selectedTower.type !== 'inferno') return;
       selectedTower.infernoMode = selectedTower.infernoMode === 1 ? 2 : 1;
       selectedTower.targetLockId = null; selectedTower.lockTime = 0; selectedTower.infernoStage = 0;
-      showToast(`地獄之塔切換為：${selectedTower.infernoMode === 1 ? '🔥 單體漸增型態' : '💥 多體散射型態'}`, 'towerSkill');
-      
+      showToast(`地獄之塔切換為：${selectedTower.infernoMode === 1 ? '🔥 單體漸增型態' : '💥 多體散射型態'}（超能過載時融合雙型態）`, 'towerSkill');
       syncActiveCheckpointIfNeeded();
       openTowerOverlay();
     }
@@ -3738,7 +3798,7 @@
       const infernoContainer = document.getElementById('tu-inferno-mode-container');
       infernoContainer.style.display = selectedTower.type === 'inferno' ? 'block' : 'none';
       if (selectedTower.type === 'inferno') {
-        document.getElementById('tu-inferno-mode-text').innerText = selectedTower.infernoMode === 1 ? '🔥 單體漸增' : '💥 多體散射';
+        document.getElementById('tu-inferno-mode-text').innerText = isTowerOverdriveActive(selectedTower) ? '🔥💥 雙型態融合（過載）' : (selectedTower.infernoMode === 1 ? '🔥 單體漸增' : '💥 多體散射');
       }
 
       const baseUpg = document.getElementById('tu-base-upgrades');
@@ -3763,7 +3823,7 @@
       }
       document.getElementById('tu-spec-btn').disabled = (selectedTower.type !== 'gold' && isDisable);
       
-      let specNameStr = selectedTower.type === 'inferno' ? (selectedTower.infernoMode === 1 ? '傷害上限' : '射線數量') : tInfo.specName;
+      let specNameStr = selectedTower.type === 'inferno' ? (isTowerOverdriveActive(selectedTower) ? '融合增傷／射線數' : (selectedTower.infernoMode === 1 ? '傷害上限' : '射線數量')) : tInfo.specName;
       document.getElementById('tu-spec-label').innerText = `${specNameStr} (Lv.${curSpecLv}${odBonus ? '⚡' : ''}):`;
       
       const specDescs = {
@@ -3774,7 +3834,7 @@
         knockback: `擊退距離: ${5 + (curSpecLv - 1)}px (範圍擊退)`,
         builder: `工人移速: +${(curSpecLv - 1) * 15}%`,
         gold: `產金週期: 💰${Math.round((15 + (curSpecLv - 1) * 10) * (1 + getAbyssMatrixBonus('goldTowerProd')))} / ${tInfo.cd.toFixed(1)}s`,
-        inferno: selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`,
+        inferno: isTowerOverdriveActive(selectedTower) ? `主目標最高增傷 ${300 + (curSpecLv - 1) * 40}%；同時最多 ${4 + (curSpecLv - 1)} 個命中點，範圍半徑 30px` : (selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`),
         overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)`,
         singularity: `尖刺迸發次數: ${8 + (curSpecLv - 1)} 次`
       };
@@ -5790,11 +5850,52 @@
           if (!t.hammerState) t.hammerState = 'idle';
           if (t.hammerScale === undefined) t.hammerScale = 1.0;
           if (t.hammerRot === undefined) t.hammerRot = 0;
+          if (t.quakeStage === undefined) t.quakeStage = 0;
 
           if (t.hammerState === 'idle') {
             t.hammerScale = 1.0; t.hammerRot = 0; t.cooldown += dt;
+
+            if (isTowerOverdriveActive(t)) {
+              const quakeTargets = enemies.filter(e => !e.dead && !e.teleportState &&
+                Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
+              if (quakeTargets.length > 0) {
+                const baseDmg = TOWER_TYPES.knockback.damage * (1 + (effectiveDmgLv - 1) * 0.1);
+                const kbDist = 5 + (effectiveSpecLv - 1);
+                if (t.quakeStage < 1 && t.cooldown >= curCd * 0.34) {
+                  t.quakeStage = 1;
+                  t.quakeCrackAngles = Array.from({ length: 9 }, () => Math.random() * Math.PI * 2);
+                  const quakeFx = {
+                    type: 'hammerQuakeCracks', x: t.x, y: t.y,
+                    angles: t.quakeCrackAngles.slice(), radius: curRange,
+                    life: Math.max(0.05, curCd * 0.66), maxLife: Math.max(0.05, curCd * 0.66),
+                    fadeDuration: Math.max(0.05, curCd * 0.16), fading: false,
+                    isPromoted: t.isPromoted
+                  };
+                  t.quakeEffectRef = quakeFx;
+                  activeVisualEffects.push(quakeFx);
+                  applyQuakeCrackHit(t, t.quakeCrackAngles, curRange, baseDmg, kbDist);
+                }
+                if (t.quakeStage < 2 && t.cooldown >= curCd * 0.67) {
+                  t.quakeStage = 2;
+                  if (!t.quakeCrackAngles || !t.quakeCrackAngles.length) {
+                    t.quakeCrackAngles = Array.from({ length: 9 }, () => Math.random() * Math.PI * 2);
+                  }
+                  if (t.quakeEffectRef) t.quakeEffectRef.radius = curRange * 2;
+                  applyQuakeCrackHit(t, t.quakeCrackAngles, curRange * 2, baseDmg * 2, kbDist * 2);
+                }
+                if (t.quakeStage >= 1 && t.cooldown >= curCd * 0.84 && t.quakeEffectRef) {
+                  t.quakeEffectRef.fading = true;
+                }
+              }
+            } else {
+              t.quakeStage = 0;
+              t.quakeCrackAngles = null;
+              t.quakeEffectRef = null;
+            }
+
             if (t.cooldown >= curCd && enemies.some(e => !e.dead && !e.teleportState && Math.hypot(e.x - t.x, e.y - t.y) <= curRange)) {
-              t.cooldown = 0; t.hammerState = 'shrinking';
+              t.cooldown = 0; t.quakeStage = 0; t.quakeCrackAngles = null; t.quakeEffectRef = null;
+              t.hammerState = 'shrinking';
             }
           } else if (t.hammerState === 'shrinking') {
             t.hammerScale -= (0.35 / Math.min(0.1, curCd * 0.2)) * dt;
@@ -5817,7 +5918,7 @@
           }
           return;
         }
-        
+
         let inRangeEnemies = enemies.filter(e => !e.dead && !e.teleportState && Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
         if (inRangeEnemies.length > 0) {
           inRangeEnemies.sort((a, b) => (a.pathIndex !== b.pathIndex ? b.pathIndex - a.pathIndex : Math.hypot(path[a.pathIndex + 1]?.x - a.x || 0, path[a.pathIndex + 1]?.y - a.y || 0) - Math.hypot(path[b.pathIndex + 1]?.x - b.x || 0, path[b.pathIndex + 1]?.y - b.y || 0)));
@@ -5825,16 +5926,90 @@
         if ((t.type === 'arrow' || t.type === 'cannon' || t.type === 'frost' || t.type === 'builder') && inRangeEnemies.length > 0) {
           t.angle = Math.atan2(inRangeEnemies[0].y - t.y, inRangeEnemies[0].x - t.x);
         }
+
+        // 特斯拉超能過載：主攻擊後的 34% 與 67% 充能點，各追加一道同彈跳數雷電。
+        if (t.type === 'tesla' && isTowerOverdriveActive(t)) {
+          t.cooldown += dt;
+          if (t.teslaExtraStage === undefined) t.teslaExtraStage = 0;
+          if (inRangeEnemies.length > 0) {
+            const thresholds = [0.34, 0.67]; // 剩餘 66%、33%
+            while (t.teslaExtraStage < 2 && t.cooldown >= curCd * thresholds[t.teslaExtraStage]) {
+              const stage = t.teslaExtraStage;
+              const quantileIndex = Math.min(inRangeEnemies.length - 1,
+                Math.max(0, Math.ceil(inRangeEnemies.length * (stage + 1) / 3) - 1));
+              const extraTarget = inRangeEnemies[quantileIndex];
+              if (extraTarget) {
+                launchTeslaChainAttack(t, extraTarget, effectiveDmgLv, effectiveSpecLv);
+                playSound('zap');
+              }
+              t.teslaExtraStage++;
+            }
+            if (t.cooldown >= curCd) {
+              t.cooldown = 0;
+              t.teslaExtraStage = 0;
+              t.hasFiredOnce = true;
+              t.teslaChargeRatio = 0;
+              launchTeslaChainAttack(t, inRangeEnemies[0], effectiveDmgLv, effectiveSpecLv);
+              playSound('shoot');
+            }
+          }
+          return;
+        }
+
         if (t.type === 'inferno') {
-          if (t.infernoMode === 1) {
+          if (isTowerOverdriveActive(t)) {
+            // 超能過載：型態一的單體遞增 + 型態二的多體散射，同時生效。
             let lockTarget = t.targetLockId ? enemies.find(e => !e.dead && !e.teleportState && e.id === t.targetLockId) : null;
             if (lockTarget && Math.hypot(lockTarget.x - t.x, lockTarget.y - t.y) > curRange) {
               lockTarget = null; t.targetLockId = null; t.lockTime = 0; t.infernoStage = 0;
-            }        
+            }
+            if (!lockTarget && inRangeEnemies.length > 0) {
+              lockTarget = inRangeEnemies[0]; t.targetLockId = lockTarget.id; t.lockTime = 0; t.infernoStage = 0;
+            } else if (!lockTarget) {
+              t.targetLockId = null; t.lockTime = 0; t.infernoStage = 0;
+            }
+
+            if (lockTarget) {
+              anyInfernoActive = true;
+              t.lockTime += dt;
+              t.cooldown += dt;
+              const newStage = t.lockTime < 1.5 ? 0 : (t.lockTime < 4.5 ? 1 : 2);
+              const maxMult = 3.0 + (effectiveSpecLv - 1) * 0.4;
+              const currentDmgMult = newStage === 0 ? 1.0 : (newStage === 1 ? maxMult * 0.7 : maxMult);
+              const currentFreq = newStage === 0 ? 120 : (newStage === 1 ? 160 : 220);
+              const currentVol = newStage === 0 ? 0.04 : (newStage === 1 ? 0.06 : 0.09);
+              if (newStage > t.infernoStage) { t.infernoStage = newStage; playSound('infernoPromote'); }
+              if (currentFreq > highestHumFreq) highestHumFreq = currentFreq;
+              if (currentVol > maxHumVolume) maxHumVolume = currentVol;
+
+              const maxTargets = 4 + (effectiveSpecLv - 1);
+              const beamTargets = [lockTarget, ...inRangeEnemies.filter(e => e !== lockTarget)].slice(0, maxTargets);
+              if (t.cooldown >= curCd) {
+                t.cooldown = 0;
+                const baseDmg = TOWER_TYPES.inferno.damage * (1 + (effectiveDmgLv - 1) * 0.1);
+                applyInfernoAreaDamage(lockTarget.x, lockTarget.y, baseDmg * currentDmgMult, t);
+                beamTargets.filter(target => target !== lockTarget).forEach(target => {
+                  applyInfernoAreaDamage(target.x, target.y, baseDmg, t);
+                });
+              }
+              if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
+                beamTargets.forEach(target => activeVisualEffects.push({
+                  type: 'infernoContinuousBeam', x1: t.x, y1: t.y,
+                  x2: target.x, y2: target.y,
+                  stage: target === lockTarget ? t.infernoStage : 0,
+                  targetEnemy: target, impactRadius: 30,
+                  life: 0.05, maxLife: 0.05, isPromoted: t.isPromoted
+                }));
+              }
+            }
+          } else if (t.infernoMode === 1) {
+            let lockTarget = t.targetLockId ? enemies.find(e => !e.dead && !e.teleportState && e.id === t.targetLockId) : null;
+            if (lockTarget && Math.hypot(lockTarget.x - t.x, lockTarget.y - t.y) > curRange) {
+              lockTarget = null; t.targetLockId = null; t.lockTime = 0; t.infernoStage = 0;
+            }
             if (!lockTarget && inRangeEnemies.length > 0) {
               lockTarget = inRangeEnemies[0]; t.targetLockId = lockTarget.id; t.lockTime = 0; t.infernoStage = 0;
             } else if (!lockTarget) { t.targetLockId = null; t.lockTime = 0; t.infernoStage = 0; }
-
             if (lockTarget) {
               anyInfernoActive = true; t.lockTime += dt; t.cooldown += dt;
               let newStage = t.lockTime < 1.5 ? 0 : (t.lockTime < 4.5 ? 1 : 2);
@@ -5842,11 +6017,9 @@
               let currentDmgMult = newStage === 0 ? 1.0 : (newStage === 1 ? maxMult * 0.7 : maxMult);
               let currentFreq = newStage === 0 ? 120 : (newStage === 1 ? 160 : 220);
               let currentVol = newStage === 0 ? 0.04 : (newStage === 1 ? 0.06 : 0.09);
-
               if (newStage > t.infernoStage) { t.infernoStage = newStage; playSound('infernoPromote'); }
               if (currentFreq > highestHumFreq) highestHumFreq = currentFreq;
               if (currentVol > maxHumVolume) maxHumVolume = currentVol;
-
               if (t.cooldown >= curCd) {
                 t.cooldown = 0;
                 takeDamage(lockTarget, TOWER_TYPES.inferno.damage * (1 + (effectiveDmgLv - 1) * 0.1) * currentDmgMult, t);
@@ -5859,7 +6032,6 @@
             t.targetLockId = null; t.lockTime = 0; t.infernoStage = 0; t.cooldown += dt;
             let targets = inRangeEnemies.slice(0, 4 + (effectiveSpecLv - 1));
             if (targets.length > 0) anyInfernoActive = true;
-
             if (t.cooldown >= curCd) {
               t.cooldown = 0;
               let baseDmg = TOWER_TYPES.inferno.damage * (1 + (effectiveDmgLv - 1) * 0.1);
@@ -5936,16 +6108,8 @@
           if (t.type === 'tesla') {
             t.hasFiredOnce = true;
             t.teslaChargeRatio = 0; // 發射後圓環與圓球恢復原金屬色，重新由下而上充能
-            let jumpsMax = effectiveSpecLv + 1, baseDmg = TOWER_TYPES.tesla.damage * (1 + (effectiveDmgLv - 1) * 0.1);
-            let chainTargets = [target], currentTarget = target;
-            for (let j = 1; j < jumpsMax; j++) {
-              let candidates = enemies.filter(e => !e.dead && !e.teleportState && !chainTargets.includes(e) && Math.hypot(e.x - currentTarget.x, e.y - currentTarget.y) <= 130);
-              if (candidates.length > 0) {
-                candidates.sort((a, b) => Math.hypot(a.x - currentTarget.x, a.y - currentTarget.y) - Math.hypot(b.x - currentTarget.x, b.y - currentTarget.y));
-                currentTarget = candidates[0]; chainTargets.push(currentTarget);
-              } else break;
-            }
-            activeVisualEffects.push({ type: 'teslaChainProcess', tower: t, targets: chainTargets, currentIndex: 0, timer: -0.2, interval: 0.2, baseDmg, arcs: [], isPromoted: t.isPromoted });
+            t.teslaExtraStage = 0;
+            launchTeslaChainAttack(t, target, effectiveDmgLv, effectiveSpecLv);
           } else if (t.type === 'singularity') {
             let dist = Math.hypot(target.x - t.x, target.y - t.y);
             let ratio = Math.min(1, Math.max(0, dist / Math.max(1, curRange)));
@@ -7166,7 +7330,7 @@
       
       drawPortal(ctx, path[0].x, path[0].y); drawCastle(ctx, 930, 300);
 
-      let rangeMult = 1 + getAbyssMatrixBonus('range'); // 👈 在 towers.forEach(t => { 前方補上這行
+      let rangeMult = 1 + getAbyssMatrixBonus('range'); //
       towers.forEach(t => {
         if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2) {
           if (t.drumTimer > 0) {
@@ -7666,10 +7830,39 @@
             ctx.fillStyle = fogGrad; ctx.beginPath(); ctx.arc(ve.x2, ve.y2, fogR, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = strokeColor; ctx.beginPath(); ctx.arc(ve.x2, ve.y2, flameR, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#ffff00'; ctx.beginPath(); ctx.arc(ve.x2, ve.y2, flameR * 0.5, 0, Math.PI * 2); ctx.fill();
+            if (ve.impactRadius) {
+              ctx.strokeStyle = `rgba(255, 120, 35, ${alpha * 0.85})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.arc(ve.x2, ve.y2, ve.impactRadius, 0, Math.PI * 2); ctx.stroke();
+              ctx.fillStyle = `rgba(255, 70, 0, ${alpha * 0.10})`;
+              ctx.beginPath(); ctx.arc(ve.x2, ve.y2, ve.impactRadius, 0, Math.PI * 2); ctx.fill();
+            }
             ctx.restore();
           } else if (ve.type === 'hammerSlamWave' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
             ctx.strokeStyle = ve.isPromoted ? `rgba(255, 215, 0, ${alpha})` : `rgba(255, 184, 108, ${alpha})`;
             ctx.lineWidth = ve.isPromoted ? 6 : 4; ctx.beginPath(); ctx.arc(ve.x, ve.y, ve.maxR * (1 - alpha), 0, Math.PI * 2); ctx.stroke();
+          } else if (ve.type === 'hammerQuakeCracks' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
+            const quakeAlpha = ve.fading ? Math.max(0, Math.min(1, ve.life / ve.fadeDuration)) : 0.88;
+            ctx.save();
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ve.angles.forEach((angle, index) => {
+              const endX = ve.x + Math.cos(angle) * ve.radius;
+              const endY = ve.y + Math.sin(angle) * ve.radius;
+              const segments = 8;
+              ctx.beginPath(); ctx.moveTo(ve.x, ve.y);
+              for (let j = 1; j <= segments; j++) {
+                const ratio = j / segments;
+                const jitter = (j === segments ? 0 : Math.sin((index + 1) * 17 + j * 11) * 5);
+                const px = ve.x + Math.cos(angle) * ve.radius * ratio - Math.sin(angle) * jitter;
+                const py = ve.y + Math.sin(angle) * ve.radius * ratio + Math.cos(angle) * jitter;
+                ctx.lineTo(px, py);
+              }
+              ctx.strokeStyle = `rgba(255, 184, 108, ${quakeAlpha})`;
+              ctx.lineWidth = ve.isPromoted ? 4 : 3; ctx.stroke();
+              ctx.strokeStyle = `rgba(255, 235, 190, ${quakeAlpha * 0.65})`;
+              ctx.lineWidth = 1.2; ctx.stroke();
+            });
+            ctx.restore();
           } else if (ve.type === 'blizzard' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
             ctx.fillStyle = `rgba(139, 233, 253, ${alpha * 0.25})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.fillStyle = '#ffffff';
@@ -8430,14 +8623,12 @@ projectiles.forEach(p => {
           startWave();
           return;
         }
-
         // [Space 空白鍵] 暫停 / 繼續遊戲
         if (e.code === 'Space' || e.key === ' ') {
           e.preventDefault();
           togglePause();
           return;
         }
-
         // [F] 切換遊戲倍速 (1x / 2x / 4x / 8x)
         if (key === 'f') {
           e.preventDefault();
