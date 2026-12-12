@@ -1876,13 +1876,13 @@
       );
     }
     // 設定敵人燃燒狀態
-    function applyOverdriveBurn(enemy, damage) {
+    function applyOverdriveBurn(enemy, damage, sourceTower) {
       if (!enemy || enemy.dead || enemy.teleportState) return;
-      // 燃燒持續6秒，命中後1秒開始第一次傷害
       enemy.burnTimer = 6.0;
       enemy.burnTickTimer = 1.0;
       enemy.burnTicksRemaining = 5;
       enemy.burnDamage = damage;
+      enemy.burnSourceTower = sourceTower || null;
     }
     // 建立地面火海
     function createOverdriveFireZone(x, y, radius, damage, sourceTower) {
@@ -5022,7 +5022,7 @@
           e.burnTickTimer -= dt;
           // 使用while避免遊戲加速時漏掉傷害次數
           while (e.burnTickTimer <= 0 && e.burnTicksRemaining > 0) {
-            takeDamage(e, e.burnDamage, null);
+            takeDamage(e, e.burnDamage, e.burnSourceTower);
             e.burnTicksRemaining--;
             e.burnTickTimer += 1.0;
             if (e.dead) break;
@@ -6095,7 +6095,7 @@
               if (!e.dead && !e.teleportState &&
               Math.hypot(e.x - p.targetX, e.y - p.targetY) <= p.radius) {
                 takeDamage(e, p.baseDmg, p.srcTower);
-                applyOverdriveBurn(e, p.baseDmg);
+                applyOverdriveBurn(e, p.baseDmg, p.srcTower);
               }
             });
             // 留下地面火海
