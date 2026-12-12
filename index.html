@@ -1861,6 +1861,39 @@
     let overdriveState = 'ready'; 
     let overdriveTimer = 0;
     let playerName = "訪客";
+    
+    // ==========================================
+    // ⚡ 超能過載第一階段：共用效果系統
+    // ==========================================
+    let overdriveFireZones = [];
+    // 判斷防禦塔是否正在享有超能過載
+    function isTowerOverdriveActive(tower) {
+      return !!(
+        tower &&
+        tower.isPromoted &&
+        overdriveState === 'active' &&
+        !tower.thunderSuppressed
+      );
+    }
+    // 設定敵人燃燒狀態
+    function applyOverdriveBurn(enemy, damage) {
+      if (!enemy || enemy.dead || enemy.teleportState) return;
+      // 燃燒持續6秒，命中後1秒開始第一次傷害
+      enemy.burnTimer = 6.0;
+      enemy.burnTickTimer = 1.0;
+      enemy.burnTicksRemaining = 5;
+      enemy.burnDamage = damage;
+    }
+    // 建立地面火海
+    function createOverdriveFireZone(x, y, radius, damage, sourceTower) {
+      overdriveFireZones.push({
+        x, y,
+        radius, damage,
+        life: 6.0, elapsed: 0,
+        sourceTower,
+        hitTimers: new WeakMap()
+      });
+    }
 
     let gameSettings = {
       dmgNumMode: 0,
@@ -3377,7 +3410,7 @@
       updateFireballLoopSound(); updateBlackHoleAmbience(0);
       waveInProgress = false; 
       window.waveInProgress = waveInProgress;
-      waveStarEnemyKills = 0; overdriveState = 'ready'; overdriveTimer = 0;
+      waveStarEnemyKills = 0; overdriveState = 'ready'; overdriveTimer = 0; overdriveFireZones = [];
       stats = { totalKills: 0, totalDamage: 0, totalGoldEarned: 300 }; window.stats = stats;
       
       const dynamicTechMax = getTechMaxLevel();
@@ -4719,9 +4752,22 @@
         } else if (enemy.isStar) {
           waveStarEnemyKills += 1;
         }
-
-        let goldGain = enemy.gold * (1 + talents.goldBonus.lv * 0.12 + getAbyssMatrixBonus('killGold'));
-        gold += goldGain; window.gold = gold; stats.totalGoldEarned += goldGain; window.stats = stats;
+        
+        // ==========================================
+        // ⚡ 超能點金之塔：擊殺金幣獨立乘區
+        // ==========================================
+        // 計算目前正在超能過載的已晉升點金之塔數量
+        const overdriveGoldTowerCount = towers.filter(t =>
+          t.type === 'gold' && isTowerOverdriveActive(t)
+        ).length;
+        // 每座增加10%
+        const overdriveGoldMultiplier = 1 + overdriveGoldTowerCount * 0.10;
+        // 原有全局科技與深淵矩陣加成
+        const normalGoldMultiplier = 1 + talents.goldBonus.lv * 0.12 + getAbyssMatrixBonus('killGold');
+        // 最終擊殺金幣
+        let goldGain = enemy.gold * normalGoldMultiplier * overdriveGoldMultiplier;
+        gold += goldGain; window.gold = gold;
+        stats.totalGoldEarned += goldGain; window.stats = stats;
 
         // 死亡墓碑排除 Boss 與深淵 Boss（避免巫師復活 Boss）：
         if (enemy.type !== 'boss' && enemy.type !== 'abyss_boss') {
@@ -4961,11 +5007,40 @@
 
 
       let isBlizzardActive = false;
-
+      
       for (let i = enemies.length - 1; i >= 0; i--) {
         let e = enemies[i];
-        let skillCdRate = e.freezeTimer > 0 ? Math.max(0, 1.0 - (e.freezeEffectiveness ?? 1.0)) : 1.0;
-        if (e.dead) { enemies.splice(i, 1); continue; }
+        if (e.dead) {
+          enemies.splice(i, 1);
+          continue;
+        }
+        // ==========================================
+        // ⚡ 超能重型砲塔：敵人燃燒持續傷害
+        // ==========================================
+        if (e.burnTimer > 0) {
+          e.burnTimer = Math.max(0, e.burnTimer - dt);
+          e.burnTickTimer -= dt;
+          // 使用while避免遊戲加速時漏掉傷害次數
+          while (e.burnTickTimer <= 0 && e.burnTicksRemaining > 0) {
+            takeDamage(e, e.burnDamage, null);
+            e.burnTicksRemaining--;
+            e.burnTickTimer += 1.0;
+            if (e.dead) break;
+          }
+          if (e.burnTimer <= 0 || e.burnTicksRemaining <= 0) {
+            e.burnTimer = 0;
+            e.burnTickTimer = 0;
+            e.burnTicksRemaining = 0;
+          }
+        }
+        if (e.dead) continue;
+        // 封印敵人技能：停止技能冷卻累積
+        if (e.skillSealTimer > 0) {
+          e.skillSealTimer = Math.max(0, e.skillSealTimer - dt);
+        }
+        let skillCdRate = e.skillSealTimer > 0 ? 0
+          : (e.freezeTimer > 0 ? Math.max(0, 1.0 - (e.freezeEffectiveness ?? 1.0)) : 1.0);
+        
         // 處理大魔導師空間傳送三階段狀態（0.5s漸快升空 -> 0.5s潛行 -> 0.5s漸慢降落）
         if (e.teleportState) {
           let ts = e.teleportState;
@@ -5623,21 +5698,39 @@
         if (waveInProgress && t.drumTimer > 0) t.drumTimer -= dt;
         if (t.disableTimer > 0) return;
         let speedMult = t.drumTimer > 0 ? 2.0 : 1.0;
-        let atkSpdMult = 1 + getAbyssMatrixBonus('atkSpd');
-        let curCd = (TOWER_TYPES[t.type].cd / ((1 + (effectiveSpdLv - 1) * 0.05) * atkSpdMult)) / speedMult;
+        let atkSpdMult = 1 + getAbyssMatrixBonus('atkSpd');      
+        let curCd =
+          (TOWER_TYPES[t.type].cd / ((1 + (effectiveSpdLv - 1) * 0.05) * atkSpdMult)) / speedMult;
+        // 超能寒冰法塔：攻擊速度4倍
+        if (t.type === 'frost' && isTowerOverdriveActive(t)) curCd /= 4;
+
         let rangeMult = 1 + getAbyssMatrixBonus('range');
         let curRange = TOWER_TYPES[t.type].range * (1 + (effectiveRngLv - 1) * 0.05) * rangeMult;
-
+  
         if (t.type === 'gold') {
           if (waveInProgress && enemies.length > 0) {
-            t.cooldown += dt;
-            if (t.cooldown >= curCd) {
-              t.cooldown = 0; let earned = Math.round((15 + (effectiveSpecLv - 1) * 10) * (1 + getAbyssMatrixBonus('goldTowerProd')));
-              gold += earned; window.gold = gold; stats.totalGoldEarned += earned; window.stats = stats;
-              t.totalGoldEarned = (t.totalGoldEarned || 0) + earned;
-              checkTowerPromotion(t);
-              addFloatingText(t.x, t.y - 15, `+💰${earned}`, '#f1fa8c'); updateUI();
-              playSound('goldCoin');
+          // 超能過載：產金速度10倍
+          let goldCd = isTowerOverdriveActive(t) ? curCd / 10 : curCd;
+          t.cooldown += dt;
+          if (t.cooldown >= goldCd) {
+            t.cooldown = 0;
+            // 保留原本點金專精及深淵矩陣產金加成
+            let earned = Math.round(
+              (15 + (effectiveSpecLv - 1) * 10) *
+              (1 + getAbyssMatrixBonus('goldTowerProd'))
+            );
+            gold += earned;
+            window.gold = gold;
+            stats.totalGoldEarned += earned;
+            window.stats = stats;
+
+            t.totalGoldEarned =(t.totalGoldEarned || 0) + earned;
+
+            checkTowerPromotion(t);
+            addFloatingText(t.x, t.y - 15, `+💰${earned}`, '#f1fa8c');
+
+            updateUI();
+            playSound('goldCoin');
             }
           }
           return;
@@ -5778,10 +5871,66 @@
         }
 
         t.cooldown += dt;
-        if (t.cooldown >= curCd && inRangeEnemies.length > 0) {
-          let target = inRangeEnemies[0]; t.cooldown = 0;
+        if (t.cooldown >= curCd && inRangeEnemies.length > 0) {        
+          let target =
+            t.type === 'frost' && isTowerOverdriveActive(t)
+              ? inRangeEnemies[Math.floor(Math.random() * inRangeEnemies.length)]
+              : inRangeEnemies[0]; t.cooldown = 0;
           playSound(t.type === 'arrow' ? 'bowShoot' : 'shoot');
+          // ==========================================
+          // ⚡ 超能精準箭塔：固定落點箭雨
+          // ==========================================
+          if (t.type === 'arrow' && isTowerOverdriveActive(t)) {
+            const startX = t.x;
+            const startY = t.y;
+            // 發射瞬間鎖定目標座標，不再追蹤敵人
+            const endX = target.x;
+            const endY = target.y;
+            const dist = Math.hypot(endX - startX, endY - startY);
+            // 最遠0.75秒，最近0.1秒
+            const rangeRatio = Math.min(1, dist / Math.max(1, curRange));
+            const duration = 0.1 + rangeRatio * 0.65;
+            const distBonusRate = 0.05 + (effectiveSpecLv - 1) * 0.01;
+            const baseDmg =
+              TOWER_TYPES.arrow.damage *
+              (1 + (effectiveDmgLv - 1) * 0.1) *
+              (1 + distBonusRate * (dist / 10));
+            projectiles.push({
+              type: 'overdriveArrow',
+              x: startX, y: startY,
+              startX, startY,
+              endX, endY,
+              progress: 0, duration,
+              // 遠距離採拋物線，近距離直接向下俯衝
+              directDive: rangeRatio < 0.15,
+              arcHeight: Math.max(12, dist * 0.35),
+              angle: Math.atan2(endY - startY, endX - startX),
+              baseDmg, radius: 50, srcTower: t
+            });
+            return;
+          }
 
+          // ==========================================
+          // ⚡ 超能重型砲塔：燃燒砲彈
+          // ==========================================
+          if (t.type === 'cannon' && isTowerOverdriveActive(t)) {
+            const fireAngle = Math.atan2(target.y - t.y, target.x - t.x);
+            const spawnX = t.x + Math.cos(fireAngle) * 18;
+            const spawnY = t.y + Math.sin(fireAngle) * 18;
+            const radius = 40 + (effectiveSpecLv - 1) * 5;
+
+            projectiles.push({
+              type: 'overdriveCannon',
+              x: spawnX, y: spawnY,
+              targetX: target.x, targetY: target.y,
+              speed: 420, angle: fireAngle,
+              baseDmg:
+                TOWER_TYPES.cannon.damage *
+                (1 + (effectiveDmgLv - 1) * 0.1),
+              radius, srcTower: t
+            });
+            return;
+          }
           if (t.type === 'tesla') {
             t.hasFiredOnce = true;
             t.teslaChargeRatio = 0; // 發射後圓環與圓球恢復原金屬色，重新由下而上充能
@@ -5882,11 +6031,97 @@
           }
         }
       }
-
+      
       for (let i = projectiles.length - 1; i >= 0; i--) {
         let p = projectiles[i];
-        if (p.target.dead) { projectiles.splice(i, 1); continue; }
-        let dx = p.target.x - p.x, dy = p.target.y - p.y, dist = Math.hypot(dx, dy), step = p.speed * dt;
+        // ==========================================
+        // ⚡ 超能箭雨：固定座標拋物線飛行
+        // ==========================================
+        if (p.type === 'overdriveArrow') {
+          p.progress += dt / p.duration;
+          let progress = Math.min(1, p.progress);
+          const linearX = p.startX + (p.endX - p.startX) * progress;
+          const linearY = p.startY + (p.endY - p.startY) * progress;
+          if (p.directDive) {
+            // 近距離：不先向上拋射，直接向下俯衝
+            p.x = linearX;
+            p.y = linearY + Math.sin(progress * Math.PI / 2) * 12;
+          } else {
+            // 遠距離：正常拋物線
+            const height = Math.sin(progress * Math.PI) * p.arcHeight;
+            p.x = linearX;
+            p.y = linearY - height;
+          }
+          if (p.progress >= 1) {
+            // 固定落點造成50px範圍傷害
+            cannonExplosions.push({
+                x: p.endX,
+                y: p.endY,
+                radius: p.radius,
+                alpha: 0.45
+            });
+            enemies.forEach(e => {
+              if (!e.dead && !e.teleportState &&
+              Math.hypot(e.x - p.endX, e.y - p.endY) <= p.radius) {
+                takeDamage(e, p.baseDmg, p.srcTower);
+              }
+            });
+            playSound('hit');
+            projectiles.splice(i, 1);
+          }
+          continue;
+        }
+        // ==========================================
+        // ⚡ 超能燃燒砲彈：固定座標飛行
+        // ==========================================
+        if (p.type === 'overdriveCannon') {
+          const dx = p.targetX - p.x;
+          const dy = p.targetY - p.y;
+          const dist = Math.hypot(dx, dy);
+          const step = p.speed * dt;
+
+          if (dist <= step || dist <= 0.001) {
+            p.x = p.targetX;
+            p.y = p.targetY;
+            // 爆炸
+            cannonExplosions.push({
+                x: p.targetX,
+                y: p.targetY,
+                radius: p.radius,
+                alpha: 0.85
+            });
+            // 爆炸範圍內所有敵人受到傷害並燃燒
+            enemies.forEach(e => {
+              if (!e.dead && !e.teleportState &&
+              Math.hypot(e.x - p.targetX, e.y - p.targetY) <= p.radius) {
+                takeDamage(e, p.baseDmg, p.srcTower);
+                applyOverdriveBurn(e, p.baseDmg);
+              }
+            });
+            // 留下地面火海
+            createOverdriveFireZone(
+              p.targetX, p.targetY,
+              p.radius, p.baseDmg, p.srcTower
+            );
+            playSound('hit');
+            projectiles.splice(i, 1);
+          } else {
+            p.x += (dx / dist) * step;
+            p.y += (dy / dist) * step;
+          }
+          continue;
+        }
+        // ==========================================
+        // 原本一般飛行物：完整保留
+        // ==========================================
+        if (!p.target || p.target.dead) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+        let dx = p.target.x - p.x;
+        let dy = p.target.y - p.y;
+        let dist = Math.hypot(dx, dy);
+        let step = p.speed * dt;
         if (dist <= step) {
           if (p.type === 'builder') playSound('metalClang');
           else if (p.type === 'frost') playSound('iceShatter');
@@ -5894,17 +6129,67 @@
           if (p.type === 'arrow') {
             let distPx = Math.hypot(p.target.x - p.srcX, p.target.y - p.srcY);
             let distBonusRate = 0.05 + (p.specLv - 1) * 0.01;
-            takeDamage(p.target, p.baseDmg * (1 + (distBonusRate * (distPx / 10))), p.srcTower);
+            takeDamage(
+              p.target,
+              p.baseDmg * (1 + (distBonusRate * (distPx / 10))),
+              p.srcTower
+            );
           } else if (p.type === 'cannon') {
             let radius = 40 + (p.specLv - 1) * 5;
-            cannonExplosions.push({ x: p.target.x, y: p.target.y, radius, alpha: 0.6 });
-            enemies.forEach(e => Math.hypot(e.x - p.target.x, e.y - p.target.y) <= radius && takeDamage(e, p.baseDmg, p.srcTower));
+            cannonExplosions.push({
+                x: p.target.x, y: p.target.y, radius, alpha: 0.6
+            });
+            enemies.forEach(e =>
+              Math.hypot(e.x - p.target.x, e.y - p.target.y) <= radius && takeDamage(e, p.baseDmg, p.srcTower)
+            );
           } else if (p.type === 'frost') {
             takeDamage(p.target, p.baseDmg, p.srcTower);
-            if (!p.target.immuneTimer && !p.target.lightShieldImmune) p.target.freezeTimer = 1.5 + (p.specLv - 1) * 0.5;
-          } else takeDamage(p.target, p.baseDmg, p.srcTower);
+            if (!p.target.immuneTimer && !p.target.lightShieldImmune) {
+              p.target.freezeTimer = 1.5 + (p.specLv - 1) * 0.5;
+              // 超能寒冰法塔：封印敵人技能
+              if (isTowerOverdriveActive(p.srcTower)) {
+                p.target.skillSealTimer = Math.max(p.target.skillSealTimer || 0,2.0);
+              }
+            }
+          } else {
+            takeDamage(p.target, p.baseDmg, p.srcTower);
+          }
           projectiles.splice(i, 1);
-        } else { p.x += (dx / dist) * step; p.y += (dy / dist) * step; }
+        } else {
+          p.x += (dx / dist) * step;
+          p.y += (dy / dist) * step;
+        }
+      }
+      
+      // ==========================================
+      // ⚡ 超能重型砲塔：地面火海更新
+      // ==========================================
+      for (let i = overdriveFireZones.length - 1; i >= 0; i--) {
+        let zone = overdriveFireZones[i];
+        zone.elapsed += dt;
+        zone.life -= dt;
+        
+        enemies.forEach(e => {
+          if (e.dead || e.teleportState) return;
+          const dist = Math.hypot(e.x - zone.x, e.y - zone.y);
+          const inside = dist <= zone.radius;
+          if (!inside) {
+            // 離開火海後，重新進入時重新計算1秒
+            zone.hitTimers.delete(e);
+            return;
+          }
+          let nextHit = zone.hitTimers.get(e);
+          if (nextHit === undefined) {
+            // 踩入火海後1秒才受到第一次傷害
+            zone.hitTimers.set(e, zone.elapsed + 1.0);
+          } else if (zone.elapsed >= nextHit) {
+            takeDamage(e, zone.damage, zone.sourceTower);
+            zone.hitTimers.set(e, nextHit + 1.0); // 每秒一次傷害
+          }
+        });
+        if (zone.life <= 0) {
+          overdriveFireZones.splice(i, 1);
+        }
       }
 
       for (let i = mageFireballs.length - 1; i >= 0; i--) {
@@ -6353,7 +6638,29 @@
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath();
     ctx.moveTo(-2 + 10 * Math.cos(-Math.PI / 3), 10 * Math.sin(-Math.PI / 3)); ctx.lineTo(-6, 0); ctx.lineTo(-2 + 10 * Math.cos(Math.PI / 3), 10 * Math.sin(Math.PI / 3)); ctx.stroke();
     ctx.strokeStyle = '#dcdde1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(12, 0); ctx.stroke();
-    ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(7, -3); ctx.lineTo(7, 3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(7, -3); ctx.lineTo(7, 3); ctx.closePath(); ctx.fill();    
+    // 超能過載：弓身搭載多發備用箭矢
+    if (towerObj && isTowerOverdriveActive(towerObj)) {
+      ctx.save();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.fillStyle = '#fbbf24';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 4; i++) {
+        const ay = -8 + i * 5;
+        ctx.beginPath();
+        ctx.moveTo(-3, ay);
+        ctx.lineTo(10, ay);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(10, ay);
+        ctx.lineTo(6, ay - 2);
+        ctx.lineTo(6, ay + 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     ctx.restore();
 
   } else if (type === 'cannon') {
@@ -6528,8 +6835,8 @@
     ctx.stroke();
 
     // 2. 緩慢旋轉的冰藍六芒星符文陣
-    ctx.save();
-    ctx.rotate(nowSec * 0.8);
+    ctx.save();  
+    ctx.rotate(nowSec * (towerObj && isTowerOverdriveActive(towerObj) ? 28 : 0.8);
     ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
     ctx.lineWidth = 1.2;
     for (let tri = 0; tri < 2; tri++) {
@@ -7008,6 +7315,54 @@
         ctx.restore();
       });
       
+      // ==========================================
+      // ⚡ 超能重型砲塔：地面火海繪圖
+      // 必須位於敵人繪製之前
+      // ==========================================
+      if (gameSettings.vfxMode !== 3) 
+        overdriveFireZones.forEach(zone => {
+          const alpha = Math.min(
+            1, zone.life / 0.8, zone.life / 6
+          );
+          const fireTime = performance.now() * 0.004;
+          ctx.save();
+          // 外層火焰範圍
+          const fireGrad = ctx.createRadialGradient(
+            zone.x, zone.y, 3, zone.x, zone.y, zone.radius
+          );
+          fireGrad.addColorStop(
+            0, `rgba(255, 235, 80, ${0.48 * alpha})`
+          );
+          fireGrad.addColorStop(
+            0.45, `rgba(255, 90, 0, ${0.42 * alpha})`
+          );
+          fireGrad.addColorStop(
+            1, `rgba(180, 20, 0, 0)`
+          );
+          ctx.fillStyle = fireGrad;
+          ctx.beginPath();
+          ctx.arc(
+            zone.x, zone.y, zone.radius, 0, Math.PI * 2
+          );
+          ctx.fill();
+          // 火焰跳動粒子
+          for (let f = 0; f < 12; f++) {
+            const angle = (f / 12) * Math.PI * 2 + fireTime * 0.2;
+            const distance = zone.radius * (0.35 + (f % 3) * 0.2);
+            const fx = zone.x + Math.cos(angle) * distance;
+            const fy = zone.y + Math.sin(angle) * distance;
+            const flameSize = 3 + Math.sin(fireTime + f) * 2;
+            ctx.fillStyle = `rgba(255, ${100 + (f % 3) * 40}, 0, ${0.55 * alpha})`;
+            ctx.beginPath();
+            ctx.arc(
+                fx, fy, Math.max(1, flameSize), 0, Math.PI * 2
+            );
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+      }
+      
       enemies.forEach(e => {
         if (e.teleportState && e.teleportAlpha <= 0.01) return; // 潛行階段全透明不繪製
         ctx.save();
@@ -7031,6 +7386,35 @@
 
         drawEnemyBaseVisual(ctx, e.type, e.x, e.y, size, e.isCharging);
 
+        
+        // ==========================================
+        // ⚡ 超能燃燒效果：敵人身上持續燃燒
+        // ==========================================
+        if (e.burnTimer > 0 && gameSettings.vfxMode !== 3) {
+          const flameTime = performance.now() * 0.012;
+          ctx.save();
+          ctx.translate(e.x, e.y);
+          for (let f = 0; f < 5; f++) {
+            const angle = (f / 5) * Math.PI * 2 + flameTime * 0.4;
+            const flicker = 0.7 + Math.sin(flameTime + f * 2) * 0.25;
+            const fx = Math.cos(angle) * size * 0.7;
+            const fy = Math.sin(angle) * size * 0.7;
+
+            ctx.fillStyle = `rgba(255, ${Math.floor(100 + f * 20)}, 0, ${flicker})`;
+            ctx.beginPath();
+            ctx.ellipse(
+              fx, fy - 4, 3.5, 7 + Math.sin(flameTime + f) * 2, angle, 0, Math.PI * 2
+            );
+            ctx.fill();
+          }
+          // 火焰核心光暈
+          ctx.fillStyle = 'rgba(255, 100, 0, 0.2)';
+          ctx.beginPath();
+          ctx.arc(0, 0, size + 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        
         // 深淵 BOSS 吸收期間的逆時針內旋旋渦特效
         if (e.isAbyssBoss && e.abyssAbsorbTimer > 0) {
           ctx.save();
@@ -7350,8 +7734,37 @@ projectiles.forEach(p => {
   p.rot = (p.rot || 0) + 0.22;
   ctx.save();
   ctx.translate(p.x, p.y);
-
-  if (p.type === 'cannon') {
+ 
+  if (p.type === 'overdriveArrow') {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const perpendicular = p.angle + Math.PI / 2;
+    // 五支箭矢同時飛行
+    for (let a = -2; a <= 2; a++) {
+      const offset = a * 5;
+      ctx.save();
+      ctx.translate(
+        Math.cos(perpendicular) * offset,
+        Math.sin(perpendicular) * offset
+      );
+      ctx.rotate(p.angle);
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(8, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(4, -3);
+      ctx.lineTo(4, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  } else if (p.type === 'cannon' || p.type === 'overdriveCannon') {
     // 金属炮彈（帶金屬高光與尾焰殘影）
     let ang = p.target ? Math.atan2(p.target.y - p.y, p.target.x - p.x) : (p.angle || 0);
     ctx.rotate(ang);
