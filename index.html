@@ -1575,6 +1575,8 @@
 
       waveInProgress = false;
       window.waveInProgress = false;
+      overdriveWorkers = [];
+      towers.filter(t => t.type === 'builder').forEach(builder => { builder.overdriveSquadActive = false; builder.overdriveSpawnTimer = 0; });
       waveSpawnQueue = [];
       enemies = [];
       projectiles = [];
@@ -1908,6 +1910,12 @@
     }
     function updateOverdriveWorkers(dt) {
       const builderHuts = towers.filter(t => t.type === 'builder');
+      // 波次一旦結束或被中斷，立即清除所有反擊工人，避免留在路徑上繼續移動/戰鬥。
+      if (!waveInProgress) {
+        overdriveWorkers = [];
+        builderHuts.forEach(builder => { builder.overdriveSquadActive = false; builder.overdriveSpawnTimer = 0; });
+        return;
+      }
       if (overdriveState === 'active' && waveInProgress) {
         builderHuts.forEach(builder => {
           if (!builder.overdriveSquadActive) {
@@ -4039,7 +4047,7 @@
       if (selectedTower.type !== 'gold') {
         let atkMult = 1 + talents.baseAtk.lv * 0.06 + getAbyssMatrixBonus('baseAtk');
         let rangeMult = 1 + getAbyssMatrixBonus('range'); // 👈 補上這行
-        let atkSpdMult = (1 + getAbyssMatrixBonus('atkSpd')) * (1 + (t.overchargeSpeedBonus || 0)); // 讀取深淵矩陣防禦塔攻速加成
+        let atkSpdMult = (1 + getAbyssMatrixBonus('atkSpd')) * (1 + (selectedTower.overchargeSpeedBonus || 0)); // 讀取所選防禦塔的超能樞紐攻速加成
         document.getElementById('tu-dmg-val').innerText = (tInfo.damage * (1 + (curDmgLv - 1) * 0.1) * atkMult).toFixed(0);
         document.getElementById('tu-dmg-lv').innerText = curDmgLv + (odBonus ? '⚡' : '');
         document.getElementById('tu-dmg-cost').innerText = Math.floor(getUpgradeCost(50, 1.5, selectedTower.dmgLv) * upgMult);
@@ -4251,6 +4259,8 @@
       
       waveInProgress = true; 
       window.waveInProgress = waveInProgress; // 👈 【請在這裡新增這一行】
+      overdriveWorkers = [];
+      towers.filter(t => t.type === 'builder').forEach(builder => { builder.overdriveSquadActive = false; builder.overdriveSpawnTimer = 0; });
       currentWave++; window.currentWave = currentWave; updateUI(); updateSkillUI(); updateTowerShopUI();
       waveSpawnQueue = []; deadEnemyGraveyard = []; waveStarEnemyKills = 0; waveTookDamage = false;
       
@@ -6067,6 +6077,10 @@
             }
           }
 
+          // 滿能量後的持續攻擊僅屬於「已晉升且正在超能過載」的效果。
+          // 一般狀態（包含已晉升但未進入超能過載）必須停止攻擊。
+          if (t.isOvercharged && !isTowerOverdriveActive(t)) return;
+
           let inRangeEnemies = enemies.filter(e => !e.dead && !e.teleportState && Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
           if (inRangeEnemies.length > 0) {
             inRangeEnemies.sort((a,b) => b.pathIndex - a.pathIndex);
@@ -6896,6 +6910,8 @@
       if (waveInProgress && enemies.length === 0 && waveSpawnQueue.length === 0) {
         waveInProgress = false;
         window.waveInProgress = waveInProgress; // 👈 【請在這裡新增這一行】
+        overdriveWorkers = [];
+        towers.filter(t => t.type === 'builder').forEach(builder => { builder.overdriveSquadActive = false; builder.overdriveSpawnTimer = 0; });
         resetBossStates();
         
         checkAchievementsOnWaveComplete();
