@@ -1903,25 +1903,144 @@
       });
     }
 
-    // 震盪重錘：沿固定隨機方向的裂痕造成傷害與擊退。
+    // 震盪重錘：沿裂痕中心線判定傷害與擊退。
     function applyQuakeCrackHit(tower, angles, reach, damage, knockbackDistance) {
       const hitEnemies = new Set();
       const halfWidth = 18;
       enemies.forEach(enemy => {
         if (enemy.dead || enemy.teleportState) return;
         const dx = enemy.x - tower.x, dy = enemy.y - tower.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance > reach + halfWidth) return;
+        if (Math.hypot(dx, dy) > reach + halfWidth) return;
         for (const angle of angles) {
           const along = dx * Math.cos(angle) + dy * Math.sin(angle);
           const across = Math.abs(-dx * Math.sin(angle) + dy * Math.cos(angle));
-          if (along >= -halfWidth && along <= reach && across <= halfWidth) {
-            if (!hitEnemies.has(enemy)) {
-              hitEnemies.add(enemy);
-              takeDamage(enemy, damage, tower);
-              applyKnockback(enemy, knockbackDistance);
-            }
+          if (along >= -halfWidth && along <= reach && across <= halfWidth && !hitEnemies.has(enemy)) {
+            hitEnemies.add(enemy);
+            takeDamage(enemy, damage, tower);
+            applyKnockback(enemy, knockbackDistance);
             break;
+          }
+        }
+      });
+    }
+
+    // 建立單條有自然折角的裂縫路徑；每次生成後固定形狀，動畫只負責逐段顯露。
+    function makeQuakePath(x, y, startX, startY, angle, length, depth, phase, delay, widthStart, widthEnd) {
+      const points = [{ x: startX, y: startY }];
+      const segments = depth === 0 ? 10 + Math.floor(Math.random() * 3) : (depth === 1 ? 4 + Math.floor(Math.random() * 2) : 3);
+      let px = startX, py = startY, currentAngle = angle;
+      for (let i = 1; i <= segments; i++) {
+        currentAngle += (Math.random() - 0.5) * (depth === 0 ? 0.28 : 0.42);
+        const step = length / segments * (0.82 + Math.random() * 0.36);
+        px += Math.cos(currentAngle) * step;
+        py += Math.sin(currentAngle) * step;
+        points.push({ x: px, y: py });
+      }
+      return { points, depth, phase, delay, duration: depth === 0 ? 0.12 : 0.075,
+        widthStart, widthEnd };
+    }
+
+    function pointAlongQuakePath(path, ratio) {
+      const pts = path.points;
+      const lengths = [];
+      let total = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const len = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+        lengths.push(len); total += len;
+      }
+      let remain = Math.max(0, Math.min(1, ratio)) * total;
+      for (let i = 0; i < lengths.length; i++) {
+        if (remain <= lengths[i]) {
+          const f = lengths[i] ? remain / lengths[i] : 0;
+          return { x: pts[i].x + (pts[i+1].x - pts[i].x) * f,
+            y: pts[i].y + (pts[i+1].y - pts[i].y) * f };
+        }
+        remain -= lengths[i];
+      }
+      return pts[pts.length - 1];
+    }
+
+    function buildQuakeCrackStageOne(effect) {
+      effect.paths = [];
+      effect.branchAnchors = [];
+      const { x, y, angles, radius } = effect;
+      angles.forEach((angle, mainIndex) => {
+        const main = makeQuakePath(x, y, x, y, angle, radius, 0, 1, 0, 7.2, 3.2);
+        main.mainIndex = mainIndex;
+        effect.paths.push(main);
+        const branchCount = 2 + Math.floor(Math.random() * 2); // 每條主幹最多 3 條第一層分支
+        const used = [];
+        for (let b = 0; b < branchCount; b++) {
+          const ratio = 0.28 + Math.random() * 0.57;
+          if (used.some(v => Math.abs(v - ratio) < 0.13)) continue;
+          used.push(ratio);
+          const start = pointAlongQuakePath(main, ratio);
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const branchAngle = angle + side * (0.48 + Math.random() * 0.55);
+          const branchLength = radius * (0.20 - ratio * 0.105) * (0.78 + Math.random() * 0.34);
+          const rootWidth = main.widthStart + (main.widthEnd - main.widthStart) * ratio;
+          const branch = makeQuakePath(x, y, start.x, start.y, branchAngle, branchLength, 1, 1,
+            0.12 * ratio, rootWidth, Math.max(1.15, rootWidth * 0.32));
+          branch.mainIndex = mainIndex;
+          effect.paths.push(branch);
+          effect.branchAnchors.push({ path: branch, angle: branchAngle, length: branchLength });
+          const childCount = 1 + Math.floor(Math.random() * 2); // 第二層分支最多 2 條
+          for (let c = 0; c < childCount; c++) {
+            const childRatio = 0.35 + Math.random() * 0.45;
+            const childStart = pointAlongQuakePath(branch, childRatio);
+            const childAngle = branchAngle + (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.55);
+            const childLength = branchLength * (0.24 + Math.random() * 0.16);
+            const childRoot = branch.widthStart + (branch.widthEnd - branch.widthStart) * childRatio;
+            const childPath = makeQuakePath(x, y, childStart.x, childStart.y, childAngle,
+              childLength, 2, 1, 0.12 * ratio + 0.025 + childRatio * 0.035,
+              childRoot, Math.max(0.65, childRoot * 0.3));
+            childPath.mainIndex = mainIndex;
+            effect.paths.push(childPath);
+          }
+        }
+      });
+    }
+
+    function extendQuakeCrackStageTwo(effect) {
+      const { x, y, radius, angles } = effect;
+      effect.stage2StartLife = effect.life;
+      effect.stage2Paths = [];
+      // 主幹從第一階段末端繼續向外蔓延。
+      effect.paths.filter(p => p.depth === 0 && p.phase === 1).forEach((main, index) => {
+        const start = main.points[main.points.length - 1];
+        const angle = angles[index];
+        const main2 = makeQuakePath(x, y, start.x, start.y, angle, radius, 0, 2, 0, 3.2, 2.1);
+        effect.stage2Paths.push(main2);
+        // 第一階段已生成的第一層分支也各自再向外延伸一小段。
+        const relatedBranches = effect.paths.filter(p => p.depth === 1 && p.phase === 1 && p.mainIndex === main.mainIndex);
+        relatedBranches.forEach(branch => {
+          const bStart = branch.points[branch.points.length - 1];
+          const bAngle = Math.atan2(bStart.y - branch.points[0].y, bStart.x - branch.points[0].x);
+          const bLen = Math.hypot(bStart.x - branch.points[0].x, bStart.y - branch.points[0].y) * 0.42;
+          effect.stage2Paths.push(makeQuakePath(x, y, bStart.x, bStart.y, bAngle, bLen, 1, 2,
+            0.025 + Math.random() * 0.025, branch.widthEnd, Math.max(0.75, branch.widthEnd * 0.55)));
+        });
+        // 第二階段在主幹外圍新增最多兩條分支，分支末端再分出至多兩條細枝。
+        const extraCount = 1 + Math.floor(Math.random() * 2);
+        for (let b = 0; b < extraCount; b++) {
+          const ratio = 0.25 + Math.random() * 0.55;
+          const start = pointAlongQuakePath(main2, ratio);
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const branchAngle = angle + side * (0.5 + Math.random() * 0.55);
+          const len = radius * (0.13 - ratio * 0.045) * (0.8 + Math.random() * 0.3);
+          const rootWidth = 3.2 + (2.1 - 3.2) * ratio;
+          const branch = makeQuakePath(x, y, start.x, start.y, branchAngle, len, 1, 2,
+            0.025 + ratio * 0.05, rootWidth, Math.max(0.7, rootWidth * 0.3));
+          effect.stage2Paths.push(branch);
+          const childCount = 1 + Math.floor(Math.random() * 2);
+          for (let c = 0; c < childCount; c++) {
+            const cr = 0.35 + Math.random() * 0.4;
+            const cs = pointAlongQuakePath(branch, cr);
+            const ca = branchAngle + (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.5);
+            const cl = len * (0.22 + Math.random() * 0.14);
+            const cw = rootWidth + (branch.widthEnd - rootWidth) * cr;
+            effect.stage2Paths.push(makeQuakePath(x, y, cs.x, cs.y, ca, cl, 2, 2,
+              0.055 + ratio * 0.05, cw, Math.max(0.5, cw * 0.28)));
           }
         }
       });
@@ -5854,6 +5973,7 @@
           if (t.hammerScale === undefined) t.hammerScale = 1.0;
           if (t.hammerRot === undefined) t.hammerRot = 0;
           if (t.quakeStage === undefined) t.quakeStage = 0;
+          if (t.quakeArmed === undefined) t.quakeArmed = false;
 
           // 冷卻在收縮／復原動畫期間也持續累積，避免動畫時間額外拉長攻擊週期。
           t.cooldown += dt;
@@ -5864,13 +5984,15 @@
             if (isTowerOverdriveActive(t)) {
               const baseDmg = TOWER_TYPES.knockback.damage * (1 + (effectiveDmgLv - 1) * 0.1);
               const kbDist = 5 + (effectiveSpecLv - 1);
+              const hasTargetNow = enemies.some(e => !e.dead && !e.teleportState &&
+                Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
 
-              // 進度 34%（剩餘約 66%）：九道裂痕以近似等角度散開。
-              if (t.quakeStage < 1 && t.cooldown >= curCd * 0.34) {
+              // 裂痕只能在重錘曾經真正命中並完成一次本體攻擊後啟用；且觸發當下仍須有射程內目標。
+              if (t.quakeArmed && hasTargetNow && t.quakeStage < 1 && t.cooldown >= curCd * 0.34) {
                 t.quakeStage = 1;
                 const rotation = Math.random() * Math.PI * 2;
                 t.quakeCrackAngles = Array.from({ length: 9 }, (_, i) =>
-                  rotation + i * (Math.PI * 2 / 9) + (Math.random() - 0.5) * 0.12
+                  rotation + i * (Math.PI * 2 / 9) + (Math.random() - 0.5) * 0.22
                 );
                 const quakeFx = {
                   type: 'hammerQuakeCracks', x: t.x, y: t.y,
@@ -5878,33 +6000,24 @@
                   life: Math.max(0.05, curCd * 0.66), maxLife: Math.max(0.05, curCd * 0.66),
                   fadeDuration: Math.max(0.05, curCd * 0.16), fading: false,
                   growthDuration: 0.13, growthStartLife: Math.max(0.05, curCd * 0.66),
-                  growthFromRadius: 0, growthToRadius: curRange,
-                  isPromoted: t.isPromoted
+                  isPromoted: t.isPromoted, baseRadius: curRange, paths: [], stage2Paths: []
                 };
+                buildQuakeCrackStageOne(quakeFx);
                 t.quakeEffectRef = quakeFx;
                 activeVisualEffects.push(quakeFx);
                 applyQuakeCrackHit(t, t.quakeCrackAngles, curRange, baseDmg, kbDist);
               }
 
-              // 進度 67%（剩餘約 33%）：原裂痕向外延伸至兩倍射程。
-              if (t.quakeStage < 2 && t.cooldown >= curCd * 0.67) {
+              // 第二階段：既有主幹及第一層分支繼續向外蔓延，並新增少量分支。
+              if (t.quakeArmed && hasTargetNow && t.quakeStage < 2 && t.cooldown >= curCd * 0.67) {
                 t.quakeStage = 2;
-                if (!t.quakeCrackAngles || !t.quakeCrackAngles.length) {
-                  const rotation = Math.random() * Math.PI * 2;
-                  t.quakeCrackAngles = Array.from({ length: 9 }, (_, i) =>
-                    rotation + i * (Math.PI * 2 / 9) + (Math.random() - 0.5) * 0.12
-                  );
-                }
                 if (t.quakeEffectRef) {
-                  t.quakeEffectRef.growthFromRadius = curRange;
-                  t.quakeEffectRef.growthToRadius = curRange * 2;
-                  t.quakeEffectRef.growthStartLife = t.quakeEffectRef.life;
                   t.quakeEffectRef.radius = curRange * 2;
+                  extendQuakeCrackStageTwo(t.quakeEffectRef);
                 }
-                applyQuakeCrackHit(t, t.quakeCrackAngles, curRange * 2, baseDmg * 2, kbDist * 2);
+                applyQuakeCrackHit(t, t.quakeCrackAngles || [], curRange * 2, baseDmg * 2, kbDist * 2);
               }
 
-              // 進度 84%（剩餘約 16%）：開始淡出，並在週期結束前消失。
               if (t.quakeStage >= 1 && t.cooldown >= curCd * 0.84 && t.quakeEffectRef) {
                 t.quakeEffectRef.fading = true;
               }
@@ -5912,6 +6025,7 @@
               t.quakeStage = 0;
               t.quakeCrackAngles = null;
               t.quakeEffectRef = null;
+              t.quakeArmed = false;
             }
 
             if (t.cooldown >= curCd) {
@@ -5922,7 +6036,7 @@
                 t.hammerState = 'shrinking';
               } else {
                 // 沒有敵人時也結束本輪計時，避免 quakeStage 殘留而讓下一次裂痕被跳過。
-                t.cooldown = 0; t.quakeStage = 0; t.quakeCrackAngles = null; t.quakeEffectRef = null;
+                t.cooldown = 0; t.quakeStage = 0; t.quakeCrackAngles = null; t.quakeEffectRef = null; t.quakeArmed = false;
               }
             }
           } else if (t.hammerState === 'shrinking') {
@@ -5931,9 +6045,12 @@
             if (t.hammerScale <= 0.65) {
               t.hammerScale = 0.65; t.hammerState = 'recovering'; playSound('hammerImpact');
               let baseDmg = TOWER_TYPES.knockback.damage * (1 + (effectiveDmgLv - 1) * 0.1), kbDist = 5 + (effectiveSpecLv - 1);
-              enemies.filter(e => !e.dead && !e.teleportState && Math.hypot(e.x - t.x, e.y - t.y) <= curRange).forEach(e => {
+              const hammerTargets = enemies.filter(e => !e.dead && !e.teleportState && Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
+              hammerTargets.forEach(e => {
                 takeDamage(e, baseDmg, t); applyKnockback(e, kbDist);
               });
+              // 只有重錘本體確實命中，才允許後續冷卻週期產生裂痕。
+              if (isTowerOverdriveActive(t) && hammerTargets.length > 0) t.quakeArmed = true;
               if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
                 activeVisualEffects.push({ type: 'hammerSlamWave', x: t.x, y: t.y, maxR: curRange, life: 0.3, maxLife: 0.3, isPromoted: t.isPromoted });
               }
@@ -7411,71 +7528,65 @@
         bossBeams.forEach(bm => { ctx.strokeStyle = `rgba(255, 0, 255, ${bm.alpha})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke(); });
       }
 
-      // 震盪重錘裂痕：先於大魔導師陣法與敵人繪製，確保位於其下方。
+      // 震盪重錘裂痕：逐段描繪路徑，不以整體放大方式呈現蔓延。
       if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
         activeVisualEffects.forEach(ve => {
           if (ve.type !== 'hammerQuakeCracks') return;
           const fadeAlpha = ve.fading
             ? Math.max(0, Math.min(1, ve.life / ve.fadeDuration))
             : 0.9;
-          const growthProgress = Math.max(0, Math.min(1,
-            ((ve.growthStartLife ?? ve.maxLife) - ve.life) / (ve.growthDuration || 0.13)
-          ));
-          const drawRadius = (ve.growthFromRadius || 0) +
-            ((ve.growthToRadius ?? ve.radius) - (ve.growthFromRadius || 0)) * growthProgress;
-          if (drawRadius <= 1) return;
-
+          const elapsed1 = Math.max(0, (ve.growthStartLife ?? ve.maxLife) - ve.life);
+          const elapsed2 = ve.stage2StartLife === undefined ? -1 : Math.max(0, ve.stage2StartLife - ve.life);
           ctx.save();
           ctx.globalAlpha = fadeAlpha;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
 
-          // 傷害範圍最外緣：半透明暗紅細圈。
+          // 傷害範圍邊界依階段顯示，不參與裂痕本身的放大動畫。
+          const baseRadius = ve.baseRadius || ve.radius;
+          const stage2Progress = ve.stage2StartLife === undefined ? 0 : Math.max(0, Math.min(1, elapsed2 / 0.13));
+          const visibleRadius = baseRadius * (1 + stage2Progress);
           ctx.strokeStyle = 'rgba(105, 0, 12, 0.42)';
           ctx.lineWidth = 1.25;
-          ctx.beginPath(); ctx.arc(ve.x, ve.y, drawRadius + 18, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(ve.x, ve.y, visibleRadius + 18, 0, Math.PI * 2); ctx.stroke();
 
-          ve.angles.forEach((angle, index) => {
-            const points = [];
-            const segments = 12;
-            for (let j = 0; j <= segments; j++) {
-              const ratio = j / segments;
-              const jitter = (j === 0 || j === segments) ? 0 :
-                Math.sin((index + 1) * 17 + j * 11) * (2 + ratio * 5);
-              points.push({
-                x: ve.x + Math.cos(angle) * drawRadius * ratio - Math.sin(angle) * jitter,
-                y: ve.y + Math.sin(angle) * drawRadius * ratio + Math.cos(angle) * jitter
-              });
+          const drawPath = (path, elapsed) => {
+            const reveal = Math.max(0, Math.min(1, (elapsed - path.delay) / path.duration));
+            if (reveal <= 0) return;
+            const pts = path.points;
+            const lengths = [];
+            let total = 0;
+            for (let i = 1; i < pts.length; i++) {
+              const len = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+              lengths.push(len); total += len;
             }
-            // 暗紅裂縫外暈與鮮紅核心。
-            ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y);
-            points.slice(1).forEach(pt => ctx.lineTo(pt.x, pt.y));
-            ctx.strokeStyle = 'rgba(105, 0, 10, 0.9)'; ctx.lineWidth = 5.5; ctx.stroke();
-            ctx.strokeStyle = 'rgba(235, 28, 42, 0.96)'; ctx.lineWidth = 2.6; ctx.stroke();
-            ctx.strokeStyle = 'rgba(255, 105, 105, 0.72)'; ctx.lineWidth = 0.8; ctx.stroke();
-
-            // 分支隨距離增加：越靠外圍分岔越密集。
-            for (let seg = 3; seg <= 10; seg++) {
-              const branchCount = Math.max(1, Math.floor((seg - 2) / 2));
-              for (let side of [-1, 1]) {
-                for (let b = 0; b < branchCount; b++) {
-                  const seed = index * 131 + seg * 29 + b * 17 + (side > 0 ? 7 : 0);
-                  const fraction = seg / segments;
-                  const start = points[seg];
-                  const branchAngle = angle + side * (0.42 + ((Math.sin(seed * 12.31) + 1) * 0.5) * 0.55);
-                  const length = drawRadius * (0.025 + fraction * 0.075) * (0.72 + ((Math.cos(seed * 4.73) + 1) * 0.14));
-                  const bend = length * 0.48;
-                  const midX = start.x + Math.cos(branchAngle) * bend + Math.cos(branchAngle + 1.1) * bend * 0.18;
-                  const midY = start.y + Math.sin(branchAngle) * bend + Math.sin(branchAngle + 1.1) * bend * 0.18;
-                  const endX = start.x + Math.cos(branchAngle) * length;
-                  const endY = start.y + Math.sin(branchAngle) * length;
-                  ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(midX, midY); ctx.lineTo(endX, endY);
-                  ctx.strokeStyle = 'rgba(105, 0, 10, 0.88)'; ctx.lineWidth = 3.1; ctx.stroke();
-                  ctx.strokeStyle = 'rgba(235, 28, 42, 0.9)'; ctx.lineWidth = 1.35; ctx.stroke();
+            let remaining = total * reveal;
+            const drawn = [pts[0]];
+            for (let i = 0; i < lengths.length; i++) {
+              if (remaining >= lengths[i]) {
+                drawn.push(pts[i+1]); remaining -= lengths[i];
+              } else {
+                if (remaining > 0) {
+                  const f = remaining / lengths[i];
+                  drawn.push({ x: pts[i].x + (pts[i+1].x-pts[i].x)*f,
+                    y: pts[i].y + (pts[i+1].y-pts[i].y)*f });
                 }
+                break;
               }
             }
-          });
+            if (drawn.length < 2) return;
+            // 以分岔點的父線寬度作為子線根部寬度，並沿路徑逐漸變細。
+            for (let i = 1; i < drawn.length; i++) {
+              const f = (i - 1) / Math.max(1, drawn.length - 1);
+              const w = path.widthStart + (path.widthEnd - path.widthStart) * f;
+              ctx.beginPath(); ctx.moveTo(drawn[i-1].x, drawn[i-1].y); ctx.lineTo(drawn[i].x, drawn[i].y);
+              ctx.strokeStyle = 'rgba(105, 0, 10, 0.92)'; ctx.lineWidth = w + 2.2; ctx.stroke();
+              ctx.strokeStyle = 'rgba(235, 28, 42, 0.98)'; ctx.lineWidth = w; ctx.stroke();
+              ctx.strokeStyle = 'rgba(255, 115, 115, 0.72)'; ctx.lineWidth = Math.max(0.45, w * 0.25); ctx.stroke();
+            }
+          };
+          (ve.paths || []).forEach(path => drawPath(path, elapsed1));
+          (ve.stage2Paths || []).forEach(path => drawPath(path, elapsed2));
           ctx.restore();
         });
       }
