@@ -1861,6 +1861,106 @@
     let overdriveState = 'ready'; 
     let overdriveTimer = 0;
     let playerName = "訪客";
+
+    let overdriveWorkers = [];
+    function getPathLengthTotal() {
+      let total = 0;
+      for (let i = 1; i < path.length; i++) total += Math.hypot(path[i].x - path[i-1].x, path[i].y - path[i-1].y);
+      return total;
+    }
+    function getPathPointAtDistance(distance) {
+      let remain = Math.max(0, Math.min(getPathLengthTotal(), distance));
+      for (let i = 1; i < path.length; i++) {
+        const seg = Math.hypot(path[i].x - path[i-1].x, path[i].y - path[i-1].y);
+        if (remain > seg) { remain -= seg; continue; }
+        const f = seg > 0 ? remain / seg : 0;
+        return { x: path[i-1].x + (path[i].x - path[i-1].x) * f,
+                 y: path[i-1].y + (path[i].y - path[i-1].y) * f };
+      }
+      return { x: path[path.length-1].x, y: path[path.length-1].y };
+    }
+    function getBuilderShieldRange(builder) {
+      const odBonus = builder.isPromoted && !builder.thunderSuppressed && overdriveState === 'active' ? 3 : 0;
+      return TOWER_TYPES.builder.range * (1 + ((builder.rngLv || 1) + odBonus - 1) * 0.05) *
+        (1 + getAbyssMatrixBonus('range'));
+    }
+    function isTowerProtectedByBuilder(tower) {
+      if (!tower || overdriveState !== 'active') return false;
+      return towers.some(builder => builder.type === 'builder' &&
+        Math.hypot(tower.x - builder.x, tower.y - builder.y) <= getBuilderShieldRange(builder));
+    }
+    function applyTowerDisable(tower, duration) {
+      if (!tower || isTowerProtectedByBuilder(tower)) return false;
+      tower.disableTimer = Math.max(tower.disableTimer || 0, duration);
+      return true;
+    }
+    function spawnOverdriveWorker(builder) {
+      const total = getPathLengthTotal();
+      const start = getPathPointAtDistance(total);
+      const waveFactor = Math.max(1, currentWave);
+      overdriveWorkers.push({
+        id: Date.now() + Math.random(), sourceBuilderId: builder.id,
+        x: start.x, y: start.y, pathDistance: total,
+        hp: waveFactor * 100, maxHp: waveFactor * 100,
+        damage: waveFactor * 10, moveSpeed: 58,
+        attackCooldown: 0, contactTimers: Object.create(null), dead: false
+      });
+    }
+    function updateOverdriveWorkers(dt) {
+      const builderHuts = towers.filter(t => t.type === 'builder');
+      if (overdriveState === 'active' && waveInProgress) {
+        builderHuts.forEach(builder => {
+          if (!builder.overdriveSquadActive) {
+            builder.overdriveSquadActive = true;
+            builder.overdriveSpawnTimer = 0;
+            spawnOverdriveWorker(builder);
+          } else {
+            builder.overdriveSpawnTimer = (builder.overdriveSpawnTimer || 0) + dt;
+            while (builder.overdriveSpawnTimer >= 2.0) {
+              builder.overdriveSpawnTimer -= 2.0;
+              spawnOverdriveWorker(builder);
+            }
+          }
+        });
+      } else {
+        builderHuts.forEach(builder => { builder.overdriveSquadActive = false; builder.overdriveSpawnTimer = 0; });
+      }
+
+      for (let i = overdriveWorkers.length - 1; i >= 0; i--) {
+        const worker = overdriveWorkers[i];
+        if (worker.dead || worker.hp <= 0) { overdriveWorkers.splice(i, 1); continue; }
+        const nearby = enemies.filter(e => !e.dead && !e.teleportState &&
+          Math.hypot(e.x - worker.x, e.y - worker.y) <= 80)
+          .sort((a, b) => Math.hypot(a.x-worker.x,a.y-worker.y) - Math.hypot(b.x-worker.x,b.y-worker.y));
+        const target = nearby[0] || null;
+        if (target) {
+          worker.attackCooldown -= dt;
+          if (worker.attackCooldown <= 0) {
+            worker.attackCooldown += 1.0;
+            takeDamage(target, worker.damage, null);
+            if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
+              activeVisualEffects.push({ type: 'workerHammer', x1: worker.x, y1: worker.y, x2: target.x, y2: target.y, life: 0.18, maxLife: 0.18 });
+            }
+          }
+        } else {
+          worker.pathDistance = Math.max(0, worker.pathDistance - worker.moveSpeed * dt);
+          const pos = getPathPointAtDistance(worker.pathDistance);
+          worker.x = pos.x; worker.y = pos.y;
+        }
+        // 接觸工人的敵人停下來攻擊；每名敵人每秒造成一次自身攻擊力傷害。
+        enemies.forEach(enemy => {
+          if (enemy.dead || Math.hypot(enemy.x-worker.x, enemy.y-worker.y) > 15) return;
+          const key = String(enemy.id);
+          worker.contactTimers[key] = (worker.contactTimers[key] || 0) - dt;
+          if (worker.contactTimers[key] <= 0) {
+            worker.contactTimers[key] = 1.0;
+            worker.hp -= Math.max(1, enemy.atk || 1);
+            if (worker.hp <= 0) worker.dead = true;
+          }
+        });
+      }
+    }
+
     
     // ==========================================
     // ⚡ 超能過載第一階段：共用效果系統
@@ -2115,7 +2215,7 @@
       knockback:   { name: '震盪重錘', cost: 320, range: 50,  damage: 180, cd: 2.5, color: '#ffb86c', specName: '擊退距離', desc: '重錘下壓擊退所有敵人，並造成範圍傷害', baseDps: 72, breakThreshold: 144000, targetType: 'damage', reqWave: 16 },
       inferno:     { name: '地獄之塔', cost: 400, range: 110, damage: 16, cd: 0.4, color: '#ff0055', specName: '型態專屬', desc: '發射地獄射線灼燒敵人造成單體傷害，型態1傷害遞增；型態2多條射線', baseDps: 40, breakThreshold: 1120000, targetType: 'damage', reqWave: 21 },
       builder:     { name: '建築工人小屋', cost: 250, range: 70, damage: 8, cd: 0.5, color: '#ff9900', specName: '工人移動速度', desc: '丟出零件造成單體傷害，並自動修理射程內的癱瘓防禦塔，免疫負面狀態', baseDps: 16, breakThreshold: 64000, targetType: 'damage', reqWave: 31 },
-      overcharge:  { name: '超能樞紐', cost: 220, range: 90, damage: 20, cd: 0.5, color: '#0055ff', specName: '超能增幅', desc: '發射射線造成單體傷害並吸收能量，滿100%觸發超能狀態為射程內的塔增傷', baseDps: 40, breakThreshold: 100000, targetType: 'damage', reqWave: 41 },
+      overcharge:  { name: '超能樞紐', cost: 220, range: 90, damage: 20, cd: 0.5, color: '#0055ff', specName: '超能增幅', desc: '發射射線造成單體傷害並吸收能量；滿100%進入超能狀態，持續攻擊並強化射程內友塔', baseDps: 40, breakThreshold: 100000, targetType: 'damage', reqWave: 41 },
       singularity: { name: '虛空奇點塔', cost: 360, range: 100, damage: 10, cd: 3.0, color: '#00ff66', specName: '裂刺次數', desc: '投擲奇點附著敵人，奇點持續迸發尖刺造成範圍傷害', baseDps: 90, breakThreshold: 350000, targetType: 'damage', reqWave: 46 }
     };
 
@@ -3591,6 +3691,7 @@
       mageFireballs = []; archmagePortals = []; singularityProjectiles = []; singularityOrbs = []; soulLinkProjectiles = [];
       updateFireballLoopSound(); updateBlackHoleAmbience(0);
       waveInProgress = false; 
+      overdriveWorkers = [];
       window.waveInProgress = waveInProgress;
       waveStarEnemyKills = 0; overdriveState = 'ready'; overdriveTimer = 0; overdriveFireZones = [];
       stats = { totalKills: 0, totalDamage: 0, totalGoldEarned: 300 }; window.stats = stats;
@@ -3844,6 +3945,19 @@
         if (selectedTower === tower) openTowerOverlay();
       }
     }
+    function forcePromoteSelectedTower() {
+      if (!isCrackedMode || !selectedTower || selectedTower.isPromoted) return;
+      const tower = selectedTower;
+      tower.isPromoted = true;
+      playSound('overdrive');
+      activeVisualEffects.push({ type: 'overchargeBurst', x: tower.x, y: tower.y, r: 80, life: 1.0, maxLife: 1.0 });
+      showToast(`🔓【${TOWER_TYPES[tower.type].name}】已由破解版功能直接晉升！`, 'towerSkill');
+      syncActiveCheckpointIfNeeded();
+      if (window.currentUser && typeof window.saveGameToCloud === 'function') window.saveGameToCloud(window.currentUser);
+      updateUI();
+      openTowerOverlay();
+    }
+
     function distToSegment(p, v, w) {
       let l2 = (v.x - w.x)**2 + (v.y - w.y)**2;
       if (l2 === 0) return Math.hypot(p.x - v.x, p.y - v.y);
@@ -3909,7 +4023,7 @@
       } else {
         let curVal = tInfo.targetType === 'gold' ? (selectedTower.totalGoldEarned || 0) : (selectedTower.totalDamageDealt || 0);
         let labelChar = tInfo.targetType === 'gold' ? '💰' : '💥';
-        breakStatusStr = ` <span style="font-size:10px; color:var(--yellow); font-weight:normal; margin-left:6px;">${labelChar}進度:${curVal.toFixed(0)}/${tInfo.breakThreshold}</span>`;
+        breakStatusStr = ` <span style="font-size:10px; color:var(--yellow); font-weight:normal; margin-left:6px;">${labelChar}進度:${curVal.toFixed(0)}/${tInfo.breakThreshold}</span>${isCrackedMode ? ` <button onclick="forcePromoteSelectedTower()" title="直接晉升" style="margin-left:4px;padding:0 4px;border:1px solid var(--yellow);border-radius:5px;background:rgba(255,215,0,.14);cursor:pointer;font-size:12px;line-height:18px;">⬆️</button>` : ''}`;
       }
       document.getElementById('tu-name').innerHTML = `${nameStr}${breakStatusStr}`;
       
@@ -3925,7 +4039,7 @@
       if (selectedTower.type !== 'gold') {
         let atkMult = 1 + talents.baseAtk.lv * 0.06 + getAbyssMatrixBonus('baseAtk');
         let rangeMult = 1 + getAbyssMatrixBonus('range'); // 👈 補上這行
-        let atkSpdMult = 1 + getAbyssMatrixBonus('atkSpd'); // 讀取深淵矩陣防禦塔攻速加成
+        let atkSpdMult = (1 + getAbyssMatrixBonus('atkSpd')) * (1 + (t.overchargeSpeedBonus || 0)); // 讀取深淵矩陣防禦塔攻速加成
         document.getElementById('tu-dmg-val').innerText = (tInfo.damage * (1 + (curDmgLv - 1) * 0.1) * atkMult).toFixed(0);
         document.getElementById('tu-dmg-lv').innerText = curDmgLv + (odBonus ? '⚡' : '');
         document.getElementById('tu-dmg-cost').innerText = Math.floor(getUpgradeCost(50, 1.5, selectedTower.dmgLv) * upgMult);
@@ -3955,7 +4069,7 @@
         builder: `工人移速: +${(curSpecLv - 1) * 15}%`,
         gold: `產金週期: 💰${Math.round((15 + (curSpecLv - 1) * 10) * (1 + getAbyssMatrixBonus('goldTowerProd')))} / ${tInfo.cd.toFixed(1)}s`,
         inferno: isTowerOverdriveActive(selectedTower) ? `主目標最高增傷 ${300 + (curSpecLv - 1) * 40}%；同時最多 ${4 + (curSpecLv - 1)} 個命中點，範圍半徑 30px` : (selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`),
-        overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)`,
+        overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)；超能過載時攻速另 +20%/座`,
         singularity: `尖刺迸發次數: ${8 + (curSpecLv - 1)} 次`
       };
       document.getElementById('tu-spec-val').innerText = specDescs[selectedTower.type];
@@ -5065,6 +5179,8 @@
         openTowerOverlay();
       }*/  // 僅在狀態實際變動時才刷新升級面板，避免每幀重建 DOM 文字
 
+      updateOverdriveWorkers(dt);
+
       let blizzardEffect = activeVisualEffects.find(ve => ve.type === 'blizzard');
       let currentBlizzardTimer = blizzardEffect ? blizzardEffect.life : 0;
 
@@ -5166,7 +5282,10 @@
       }
 
       towers.forEach(t => {
-        if (t.type === 'builder') { t.disableTimer = 0; }
+        if (t.type === 'builder' || isTowerProtectedByBuilder(t)) {
+          t.disableTimer = 0;
+          if (isTowerProtectedByBuilder(t)) t.thunderSuppressed = false;
+        }
         else if (t.disableTimer > 0) {
           // 若超能樞紐處於「超能狀態中」遭到癱瘓，立即終止超能狀態且蓄能歸 0%（非超能狀態則保留原蓄能量）
           if (t.type === 'overcharge' && t.isOvercharged) {
@@ -5339,7 +5458,7 @@
               let stunReduce = getAbyssMatrixBonus('stunReduce');
               let finalStunDur = 4.0 * Math.max(0.1, 1 - stunReduce);
               towers.forEach(t => {
-                if (t.type !== 'builder') t.disableTimer = Math.max(t.disableTimer || 0, finalStunDur);
+                if (t.type !== 'builder') applyTowerDisable(t, finalStunDur);
               });
               showToast(`🌌 深淵 BOSS 釋放全場衝擊波！全場防禦塔癱瘓 ${finalStunDur.toFixed(1)} 秒！`, 'enemy');
             }
@@ -5365,7 +5484,7 @@
                 let rangeMult = 1 + getAbyssMatrixBonus('range');
                 // 篩選場上有增益效果的防禦塔（建築工人小屋除外）
                 let buffedTowers = towers.filter(t => {
-                  if (t.type === 'builder') return false;
+                  if (t.type === 'builder' || isTowerProtectedByBuilder(t)) return false;
                   let hasDrum = t.drumTimer > 0;
                   let hasOverdrive = (overdriveState === 'active' && t.isPromoted && !t.thunderSuppressed);
                   let hasOvercharge = towers.some(ot => ot !== t && ot.type === 'overcharge' && ot.isOvercharged && Math.hypot(t.x - ot.x, t.y - ot.y) <= (TOWER_TYPES.overcharge.range * (1 + (ot.rngLv - 1) * 0.05) * rangeMult));
@@ -5373,20 +5492,20 @@
                 });
 
                 // 若無增益防禦塔，則從場上可受影響的防禦塔中隨機挑選
-                let candidatePool = buffedTowers.length > 0 ? buffedTowers : towers.filter(t => t.type !== 'builder');
+                let candidatePool = buffedTowers.length > 0 ? buffedTowers : towers.filter(t => t.type !== 'builder' && !isTowerProtectedByBuilder(t));
                 if (candidatePool.length > 0) {
                   let shuffled = candidatePool.slice().sort(() => Math.random() - 0.5);
                   let selectedTargets = shuffled.slice(0, 2); // 降下兩道雷電
                   let stunDur = 2.0 * Math.max(0.1, 1 - getAbyssMatrixBonus('stunReduce'));
 
                   selectedTargets.forEach(targetTower => {
-                    targetTower.disableTimer = Math.max(targetTower.disableTimer || 0, stunDur);
+                    if (!applyTowerDisable(targetTower, stunDur)) return;
                     if (selectedTower === targetTower) openTowerOverlay();
                     targetTower.drumTimer = 0;
                     targetTower.thunderSuppressed = true;
 
                     towers.forEach(ot => {
-                      if (ot !== targetTower && ot.type === 'overcharge' && ot.isOvercharged) {
+                      if (ot !== targetTower && ot.type === 'overcharge' && ot.isOvercharged && !isTowerProtectedByBuilder(ot)) {
                         let otR = TOWER_TYPES.overcharge.range * (1 + (ot.rngLv - 1) * 0.05) * rangeMult;
                         if (Math.hypot(targetTower.x - ot.x, targetTower.y - ot.y) <= otR) {
                           ot.isOvercharged = false;
@@ -5610,7 +5729,7 @@
                 e.shockTimer = 0; e.stopTimer = 1.0;
                 shockwaves.push({ x: e.x, y: e.y, r: 0, maxR: e.shockRadius, alpha: 1.0 });
                 towers.forEach(t => {
-                  if (t.type !== 'gold' && t.type !== 'builder' && Math.hypot(t.x - e.x, t.y - e.y) <= e.shockRadius) t.disableTimer = shockDisTimer;
+                  if (t.type !== 'gold' && t.type !== 'builder' && Math.hypot(t.x - e.x, t.y - e.y) <= e.shockRadius) applyTowerDisable(t, shockDisTimer);
                 });
                 showToast(`⚡ BOSS 釋放圓形衝擊波！範圍內防禦塔癱瘓 ${shockDisTimer.toFixed(1)} 秒！`, 'enemy');
               }
@@ -5624,7 +5743,7 @@
                   let nearestGold = goldTowers[0];
                   bossBeams.push({ x1: e.x, y1: e.y, x2: nearestGold.x, y2: nearestGold.y, alpha: 1.0 });
                   towers.forEach(t => {
-                    if (t.type === 'gold' && Math.hypot(t.x - nearestGold.x, t.y - nearestGold.y) <= 40) t.disableTimer = 3.0;
+                    if (t.type === 'gold' && Math.hypot(t.x - nearestGold.x, t.y - nearestGold.y) <= 40) applyTowerDisable(t, 3.0);
                   });
                   showToast('💥 BOSS 發射干擾光束！點金之塔停止生產 3 秒！', 'enemy');
                 }
@@ -5655,6 +5774,7 @@
             break;
           }
         }
+        if (!blocked && !e.dead && overdriveWorkers.some(w => !w.dead && w.hp > 0 && Math.hypot(e.x - w.x, e.y - w.y) <= 15)) blocked = true;
         if (blocked || e.dead) continue;
 
         let target = path[e.pathIndex + 1];
@@ -5831,6 +5951,16 @@
         }
         t.overchargeBonus = bonus;
       });
+      towers.forEach(t => {
+        let speedBonus = 0;
+        if (overdriveState === 'active') {
+          activeOverchargers.forEach(hub => {
+            const hubRange = TOWER_TYPES.overcharge.range * (1 + (hub.rngLv - 1) * 0.05) * globalRangeMult;
+            if (Math.hypot(t.x - hub.x, t.y - hub.y) <= hubRange) speedBonus += 0.20;
+          });
+        }
+        t.overchargeSpeedBonus = speedBonus;
+      });
 
       let highestHumFreq = 120, maxHumVolume = 0.04, anyInfernoActive = false;
       let odBonus = (overdriveState === 'active') ? 3 : 0;
@@ -5880,7 +6010,7 @@
         if (waveInProgress && t.drumTimer > 0) t.drumTimer -= dt;
         if (t.disableTimer > 0) return;
         let speedMult = t.drumTimer > 0 ? 2.0 : 1.0;
-        let atkSpdMult = 1 + getAbyssMatrixBonus('atkSpd');      
+        let atkSpdMult = (1 + getAbyssMatrixBonus('atkSpd')) * (1 + (t.overchargeSpeedBonus || 0));
         let curCd =
           (TOWER_TYPES[t.type].cd / ((1 + (effectiveSpdLv - 1) * 0.05) * atkSpdMult)) / speedMult;
         // 超能寒冰法塔：攻擊速度4倍
@@ -5935,7 +6065,6 @@
               t.isOvercharged = false;
               t.chargeProgress = 0;
             }
-            return;
           }
 
           let inRangeEnemies = enemies.filter(e => !e.dead && !e.teleportState && Math.hypot(e.x - t.x, e.y - t.y) <= curRange);
@@ -5954,8 +6083,8 @@
                 activeVisualEffects.push({ type: 'energyPulseBack', startX: target.x, startY: target.y, endX: t.x, endY: t.y, progress: 0, speed: 2.0 });
               }
 
-              t.chargeProgress = (t.chargeProgress || 0) + 0.125;
-              if (t.chargeProgress >= 1.0) {
+              if (!t.isOvercharged) t.chargeProgress = (t.chargeProgress || 0) + 0.125;
+              if (!t.isOvercharged && t.chargeProgress >= 1.0) {
                 t.chargeProgress = 1.0;
                 t.isOvercharged = true;
                 t.overchargeTimer = 4.0;
@@ -6511,7 +6640,7 @@
           // 命中目標位置：範圍 40px 內所有防禦塔（建築工人小屋除外）癱瘓 4 秒
           towers.forEach(t => {
             if (t.type !== 'builder' && Math.hypot(t.x - fb.endX, t.y - fb.endY) <= 40) {
-              t.disableTimer = Math.max(t.disableTimer || 0, 4.0);
+              applyTowerDisable(t, 4.0);
             }
           });
           mageFireballs.splice(i, 1);
@@ -7476,6 +7605,90 @@
       
       drawPortal(ctx, path[0].x, path[0].y); drawCastle(ctx, 930, 300);
 
+      // 震盪重錘裂痕：逐段描繪路徑，不以整體放大方式呈現蔓延。
+      if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
+        activeVisualEffects.forEach(ve => {
+          if (ve.type !== 'hammerQuakeCracks') return;
+          const fadeAlpha = ve.fading
+            ? Math.max(0, Math.min(1, ve.life / ve.fadeDuration))
+            : 0.9;
+          const elapsed1 = Math.max(0, (ve.growthStartLife ?? ve.maxLife) - ve.life);
+          const elapsed2 = ve.stage2StartLife === undefined ? -1 : Math.max(0, ve.stage2StartLife - ve.life);
+          ctx.save();
+          ctx.globalAlpha = fadeAlpha;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          // 傷害範圍邊界依階段顯示，不參與裂痕本身的放大動畫。
+          const baseRadius = ve.baseRadius || ve.radius;
+          const stage2Progress = ve.stage2StartLife === undefined ? 0 : Math.max(0, Math.min(1, elapsed2 / 0.13));
+          const visibleRadius = baseRadius * (1 + stage2Progress);
+          ctx.strokeStyle = 'rgba(35, 0, 5, 0.58)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(ve.x, ve.y, visibleRadius + 18, 0, Math.PI * 2); ctx.stroke();
+
+          const drawPath = (path, elapsed) => {
+            const reveal = Math.max(0, Math.min(1, (elapsed - path.delay) / path.duration));
+            if (reveal <= 0) return;
+            const pts = path.points;
+            const lengths = [];
+            let total = 0;
+            for (let i = 1; i < pts.length; i++) {
+              const len = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+              lengths.push(len); total += len;
+            }
+            let remaining = total * reveal;
+            const drawn = [pts[0]];
+            for (let i = 0; i < lengths.length; i++) {
+              if (remaining >= lengths[i]) {
+                drawn.push(pts[i+1]); remaining -= lengths[i];
+              } else {
+                if (remaining > 0) {
+                  const f = remaining / lengths[i];
+                  drawn.push({ x: pts[i].x + (pts[i+1].x-pts[i].x)*f,
+                    y: pts[i].y + (pts[i+1].y-pts[i].y)*f });
+                }
+                break;
+              }
+            }
+            if (drawn.length < 2) return;
+            // 以分岔點的父線寬度作為子線根部寬度，並沿路徑逐漸變細。
+            for (let i = 1; i < drawn.length; i++) {
+              const f = (i - 1) / Math.max(1, drawn.length - 1);
+              const w = path.widthStart + (path.widthEnd - path.widthStart) * f;
+              ctx.beginPath(); ctx.moveTo(drawn[i-1].x, drawn[i-1].y); ctx.lineTo(drawn[i].x, drawn[i].y);
+              ctx.strokeStyle = 'rgba(18, 0, 3, 0.98)'; ctx.lineWidth = w + 2.2; ctx.stroke();
+              ctx.strokeStyle = 'rgba(72, 8, 14, 0.98)'; ctx.lineWidth = w; ctx.stroke();
+              ctx.strokeStyle = 'rgba(115, 28, 34, 0.48)'; ctx.lineWidth = Math.max(0.45, w * 0.25); ctx.stroke();
+            }
+          };
+          (ve.paths || []).forEach(path => drawPath(path, elapsed1));
+          (ve.stage2Paths || []).forEach(path => drawPath(path, elapsed2));
+          ctx.restore();
+        });
+      }
+
+
+      // 建築工人小屋超能護盾：位於裂痕上方、所有防禦塔圖層下方。
+      if (overdriveState === 'active' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1 || gameSettings.vfxMode === 2)) {
+        towers.filter(t => t.type === 'builder').forEach(builder => {
+          const r = getBuilderShieldRange(builder);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const grad = ctx.createRadialGradient(builder.x, builder.y, r * 0.25, builder.x, builder.y, r);
+          grad.addColorStop(0, 'rgba(255, 180, 45, 0.025)');
+          grad.addColorStop(0.72, 'rgba(255, 145, 20, 0.10)');
+          grad.addColorStop(1, 'rgba(255, 120, 10, 0.22)');
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(builder.x, builder.y, r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 174, 55, 0.48)';
+          ctx.lineWidth = 2;
+          ctx.shadowColor = 'rgba(255, 145, 20, 0.8)'; ctx.shadowBlur = 16;
+          ctx.beginPath(); ctx.arc(builder.x, builder.y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        });
+      }
+
       let rangeMult = 1 + getAbyssMatrixBonus('range'); // 👈 在 towers.forEach(t => { 前方補上這行
       towers.forEach(t => {
         if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2) {
@@ -7521,74 +7734,21 @@
           ctx.fillStyle = '#000'; ctx.font = '8px sans-serif'; ctx.fillText('🛠️', t.workerPos.x - 4, t.workerPos.y + 3);
         }
       });
+      overdriveWorkers.forEach(worker => {
+        if (worker.dead || worker.hp <= 0) return;
+        ctx.save();
+        ctx.fillStyle = '#ffca55'; ctx.strokeStyle = '#5b2b08'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(worker.x, worker.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔨', worker.x, worker.y + 4);
+        ctx.fillStyle = '#2a1111'; ctx.fillRect(worker.x - 9, worker.y - 14, 18, 3);
+        ctx.fillStyle = '#7dff75'; ctx.fillRect(worker.x - 9, worker.y - 14, 18 * Math.max(0, worker.hp / worker.maxHp), 3);
+        ctx.restore();
+      });
       
       if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
         cannonExplosions.forEach(ex => { ctx.fillStyle = `rgba(255, 68, 68, ${ex.alpha})`; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2); ctx.fill(); });
         shockwaves.forEach(sw => { ctx.strokeStyle = `rgba(255, 85, 85, ${sw.alpha})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke(); });
         bossBeams.forEach(bm => { ctx.strokeStyle = `rgba(255, 0, 255, ${bm.alpha})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke(); });
-      }
-
-      // 震盪重錘裂痕：逐段描繪路徑，不以整體放大方式呈現蔓延。
-      if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
-        activeVisualEffects.forEach(ve => {
-          if (ve.type !== 'hammerQuakeCracks') return;
-          const fadeAlpha = ve.fading
-            ? Math.max(0, Math.min(1, ve.life / ve.fadeDuration))
-            : 0.9;
-          const elapsed1 = Math.max(0, (ve.growthStartLife ?? ve.maxLife) - ve.life);
-          const elapsed2 = ve.stage2StartLife === undefined ? -1 : Math.max(0, ve.stage2StartLife - ve.life);
-          ctx.save();
-          ctx.globalAlpha = fadeAlpha;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-
-          // 傷害範圍邊界依階段顯示，不參與裂痕本身的放大動畫。
-          const baseRadius = ve.baseRadius || ve.radius;
-          const stage2Progress = ve.stage2StartLife === undefined ? 0 : Math.max(0, Math.min(1, elapsed2 / 0.13));
-          const visibleRadius = baseRadius * (1 + stage2Progress);
-          ctx.strokeStyle = 'rgba(105, 0, 12, 0.42)';
-          ctx.lineWidth = 1.25;
-          ctx.beginPath(); ctx.arc(ve.x, ve.y, visibleRadius + 18, 0, Math.PI * 2); ctx.stroke();
-
-          const drawPath = (path, elapsed) => {
-            const reveal = Math.max(0, Math.min(1, (elapsed - path.delay) / path.duration));
-            if (reveal <= 0) return;
-            const pts = path.points;
-            const lengths = [];
-            let total = 0;
-            for (let i = 1; i < pts.length; i++) {
-              const len = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
-              lengths.push(len); total += len;
-            }
-            let remaining = total * reveal;
-            const drawn = [pts[0]];
-            for (let i = 0; i < lengths.length; i++) {
-              if (remaining >= lengths[i]) {
-                drawn.push(pts[i+1]); remaining -= lengths[i];
-              } else {
-                if (remaining > 0) {
-                  const f = remaining / lengths[i];
-                  drawn.push({ x: pts[i].x + (pts[i+1].x-pts[i].x)*f,
-                    y: pts[i].y + (pts[i+1].y-pts[i].y)*f });
-                }
-                break;
-              }
-            }
-            if (drawn.length < 2) return;
-            // 以分岔點的父線寬度作為子線根部寬度，並沿路徑逐漸變細。
-            for (let i = 1; i < drawn.length; i++) {
-              const f = (i - 1) / Math.max(1, drawn.length - 1);
-              const w = path.widthStart + (path.widthEnd - path.widthStart) * f;
-              ctx.beginPath(); ctx.moveTo(drawn[i-1].x, drawn[i-1].y); ctx.lineTo(drawn[i].x, drawn[i].y);
-              ctx.strokeStyle = 'rgba(105, 0, 10, 0.92)'; ctx.lineWidth = w + 2.2; ctx.stroke();
-              ctx.strokeStyle = 'rgba(235, 28, 42, 0.98)'; ctx.lineWidth = w; ctx.stroke();
-              ctx.strokeStyle = 'rgba(255, 115, 115, 0.72)'; ctx.lineWidth = Math.max(0.45, w * 0.25); ctx.stroke();
-            }
-          };
-          (ve.paths || []).forEach(path => drawPath(path, elapsed1));
-          (ve.stage2Paths || []).forEach(path => drawPath(path, elapsed2));
-          ctx.restore();
-        });
       }
 
       // 繪製大魔導師五芒星陣法（圖層位於所有敵人之下）
@@ -7980,6 +8140,11 @@
       if (gameSettings.vfxMode !== 3) {
         activeVisualEffects.forEach(ve => {
           let alpha = ve.life / ve.maxLife;
+          if (ve.type === 'workerHammer' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
+            ctx.strokeStyle = 'rgba(255, 190, 75, 0.95)'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(ve.x1, ve.y1); ctx.lineTo(ve.x2, ve.y2); ctx.stroke();
+            ctx.fillStyle = '#ffcf70'; ctx.beginPath(); ctx.arc(ve.x2, ve.y2, 4, 0, Math.PI * 2); ctx.fill();
+          }
           if (ve.type === 'overchargeBeam' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
             ctx.strokeStyle = '#002288'; ctx.lineWidth = ve.isPromoted ? 6 : 4; ctx.beginPath(); ctx.moveTo(ve.x1, ve.y1); ctx.lineTo(ve.x2, ve.y2); ctx.stroke();
             ctx.strokeStyle = ve.isPromoted ? '#ffd700' : '#00e5ff'; ctx.lineWidth = ve.isPromoted ? 2.5 : 1.5; ctx.beginPath(); ctx.moveTo(ve.x1, ve.y1); ctx.lineTo(ve.x2, ve.y2); ctx.stroke();
