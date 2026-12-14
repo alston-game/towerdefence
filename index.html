@@ -2953,7 +2953,7 @@
       overdriveState = 'active';
       overdriveTimer = 10.0 + getAbyssMatrixBonus('overdriveDur');
       playSound('overdrive');
-      showToast('⚡ 啟動超能過載！場上所有晉升防禦塔等級暫時 +3！', 'towerSkill');
+      showToast('⚡ 啟動超能過載！場上所有已晉升防禦塔暫時獲得特殊效果！', 'towerSkill');
       towers.forEach(tower => tower.thunderSuppressed = false);
       updateUI();
       if (selectedTower) openTowerOverlay();
@@ -3127,16 +3127,16 @@
         html: `
           <p style="margin-bottom:8px;">超能過載會解除場上所有已晉升防禦塔的癱瘓，並啟用各塔的專屬強化效果。過載期間各塔另有以下專屬效果：</p>
           <ul style="padding-left:18px; margin-bottom:10px;">
-            <li><b>精準箭塔：</b>改為箭雨攻擊，鎖定落點後造成半徑 50px 的範圍傷害；距離越遠，箭雨傷害越高。</li>
-            <li><b>重型砲塔：</b>改為發射燃燒砲彈，爆炸範圍半徑為 40px，專屬天賦每級再增加 5px。</li>
-            <li><b>寒冰法塔：</b>攻擊速度提升為 4 倍、冰晶飛行速度提升為 2 倍，並改為隨機選取射程內敵人。</li>
-            <li><b>點金之塔：</b>產金速度提升為 10 倍，保留原本專精與深淵矩陣產金加成。</li>
-            <li><b>特斯拉電塔：</b>每輪充能除主攻擊外，會在充能 34% 與 67% 時各追加一次完整連鎖雷電；每次連鎖目標數依專屬天賦等級提升。</li>
-            <li><b>震盪重錘：</b>重錘命中後會啟動兩階段地面裂痕，充能過程向外蔓延；第二階段範圍、傷害與擊退效果加倍。</li>
-            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合；主目標最高增傷 300%（專屬天賦每級再增加 40%），並同時攻擊最多 4 個以上命中點。</li>
-            <li><b>建築工人小屋：</b>每座工人小屋召喚一名支援工人，之後每 2 秒再召喚一名；工人會攻擊敵人、阻擋敵人，並讓範圍內防禦塔免疫癱瘓。</li>
-            <li><b>超能樞紐：</b>滿能量進入超能狀態後，過載期間仍可持續攻擊，延續射線攻擊與能量支援。</li>
-            <li><b>虛空奇點塔：</b>改為投擲固定落點的黑洞，造成多段範圍傷害並減緩範圍內敵人移動速度。</li>
+            <li><b>精準箭塔：</b>發射箭雨攻擊，造成半徑 50px 的範圍傷害。</li>
+            <li><b>重型砲塔：</b>發射燃燒砲彈，造成傷害並灼燒敵人 5 秒，同時還會留下一片持續 5 秒的火焰。</li>
+            <li><b>寒冰法塔：</b>攻擊速度提升為 4 倍，並隨機攻擊射程內敵人。</li>
+            <li><b>點金之塔：</b>產金速度提升為 10 倍，並且每有一座晉升的塔，擊殺敵人獲得的金幣+15%（獨立計算）。</li>
+            <li><b>特斯拉電塔：</b>每次攻擊還會額外發射兩發雷電。</li>
+            <li><b>震盪重錘：</b>重錘命中後震裂地面，使裂痕兩階段向外擴散；第一階段攻擊效果與重錘相同，第二階段範圍、傷害與擊退效果加倍。</li>
+            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合，並且每發射線變成 30px 的範圍傷害。</li>
+            <li><b>建築工人小屋：</b>每座建築工人小屋每 2 秒召喚一名建築工人攻擊、阻擋敵人，並使射程內的防禦塔免疫癱瘓。</li>
+            <li><b>超能樞紐：</b>滿能量進入超能狀態後，仍可持續攻擊，並且每座塔除了傷害加成，還可增加 20% 的攻速（可疊加）。</li>
+            <li><b>虛空奇點塔：</b>投擲黑洞，造成多段範圍傷害並減緩範圍內敵人移動速度。</li>
           </ul>
           <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">各塔晉升門檻</div>
           <ul style="padding-left:18px;">
@@ -3151,7 +3151,7 @@
             <li>超能樞紐：累積傷害 100,000</li>
             <li>虛空奇點塔：累積傷害 350,000</li>
           </ul>
-          <p style="margin-top:8px;color:#aaa;font-size:11px;">門檻依各防禦塔的晉升設定；過載等級加成不會永久提高塔的基礎等級。</p>`
+          <p style="margin-top:8px;color:#aaa;font-size:11px;">門檻依各防禦塔的晉升設定；過載效果不會永久影響防禦塔。</p>`
       },
       voidShard: {
         title: '🔮 虛空原晶系統說明',
@@ -4062,7 +4062,7 @@
       if (!selectedTower || selectedTower.type !== 'inferno') return;
       selectedTower.infernoMode = selectedTower.infernoMode === 1 ? 2 : 1;
       selectedTower.targetLockId = null; selectedTower.lockTime = 0; selectedTower.infernoStage = 0;
-      showToast(`地獄之塔切換為：${selectedTower.infernoMode === 1 ? '🔥 單體漸增型態' : '💥 多體散射型態'}（超能過載時融合雙型態）`, 'towerSkill');
+      showToast(`地獄之塔切換為：${selectedTower.infernoMode === 1 ? '🔥 單體漸增型態' : '💥 多體散射型態'}`, 'towerSkill');
       syncActiveCheckpointIfNeeded();
       openTowerOverlay();
     }
@@ -4130,11 +4130,11 @@
         cannon: `爆炸範圍: ${40 + (curSpecLv - 1) * 5}px`,
         frost: `冰凍時間: ${(1.5 + (curSpecLv - 1) * 0.5).toFixed(1)}s`,
         tesla: `彈跳次數: ${curSpecLv} 次`,
-        knockback: `擊退距離: ${5 + (curSpecLv - 1)}px (範圍擊退)`,
+        knockback: `擊退距離: ${5 + (curSpecLv - 1)}px`,
         builder: `工人移速: +${(curSpecLv - 1) * 15}%`,
         gold: `產金週期: 💰${Math.round((15 + (curSpecLv - 1) * 10) * (1 + getAbyssMatrixBonus('goldTowerProd')))} / ${tInfo.cd.toFixed(1)}s`,
-        inferno: isTowerOverdriveActive(selectedTower) ? `主目標最高增傷 ${300 + (curSpecLv - 1) * 40}%；同時最多 ${4 + (curSpecLv - 1)} 個命中點，範圍半徑 30px` : (selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`),
-        overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)；超能過載時攻速另 +20%/座`,
+        inferno: isTowerOverdriveActive(selectedTower) ? `最高增傷 ${300 + (curSpecLv - 1) * 40}%；同時發射 ${4 + (curSpecLv - 1)} 條射線` : (selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`),
+        overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)`,
         singularity: `尖刺迸發次數: ${8 + (curSpecLv - 1)} 次`
       };
       document.getElementById('tu-spec-val').innerText = specDescs[selectedTower.type];
