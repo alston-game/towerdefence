@@ -694,7 +694,7 @@
             <span>⚡ 主動技能 (隨時皆可釋放與升級)</span>
             <div style="display:flex; align-items:center; gap:6px;">
               <button id="auto-skills-btn" onclick="toggleAutoSkills()" title="自動施放已解鎖且冷卻完成的主動技能" aria-pressed="false" style="display:inline-flex; align-items:center; gap:4px; background:#555; border:1px solid #777; color:#fff; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:bold; cursor:pointer;">
-                <span class="auto-skill-spin" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.8 7A6.2 6.2 0 0 0 4.2 6L2.8 8"/><path d="M2.8 4.8V8h3.2"/><path d="M4.2 13A6.2 6.2 0 0 0 15.8 14l1.4-2"/><path d="M17.2 15.2V12H14"/></svg></span><span>Auto</span>
+                <span class="auto-skill-spin" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.8 7A6.2 6.2 0 0 1 4.2 6L2.8 8"/><path d="M2.8 4.8V8h3.2"/><path d="M4.2 13A6.2 6.2 0 0 1 15.8 14l1.4-2"/><path d="M17.2 15.2V12H14"/></svg></span><span>Auto</span>
               </button>
               <button id="reset-skills-cracked-btn" onclick="resetCrackedSection('skills')" title="重置主動技能等級" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:22px; height:22px; align-items:center; justify-content:center; cursor:pointer; font-size:13px;">↺</button>
             </div>
@@ -928,10 +928,10 @@
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button class="checkpoint-select-btn" onclick="openGuideDetail('core')" style="text-align:left; color:var(--cyan);">1. ⚔️ 遊戲核心玩法</button>
         <button class="checkpoint-select-btn" onclick="openGuideDetail('gold')" style="text-align:left; color:var(--yellow);">2. 💰 金幣</button>
-        <button class="checkpoint-select-btn" onclick="openGuideDetail('crystal')" style="text-align:left; color:#8be9fd;">3. 💎 如何獲取鑽石</button>
-        <button class="checkpoint-select-btn" onclick="openGuideDetail('particle')" style="text-align:left; color:#ffd700;">4. 🌟 如何獲取星核微粒</button>
-        <button class="checkpoint-select-btn" onclick="openGuideDetail('overdrive')" style="text-align:left; color:var(--orange);">⚡ 超能過載效果總覽</button>
-        <button class="checkpoint-select-btn" onclick="openGuideDetail('voidShard')" style="text-align:left; color:#e0aaff;">5. 🔮 如何獲取虛空原晶</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('crystal')" style="text-align:left; color:#8be9fd;">3. 💎 鑽石</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('particle')" style="text-align:left; color:#ffd700;">4. 🌟 星核微粒</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('overdrive')" style="text-align:left; color:var(--orange);">5. ⚡ 超能過載效果總覽</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('voidShard')" style="text-align:left; color:#e0aaff;">6. 🔮 虛空原晶</button>
       </div>
       <button class="btn" onclick="switchModal('game-guide-modal', 'settings-modal')" style="margin-top:15px; width:100%;">關閉 [Esc]</button>
     </div>
@@ -3118,14 +3118,14 @@
           </ul>
           <div style="color:var(--cyan); font-weight:bold; margin-bottom:4px;">星核微粒有什麼用？</div>
           <ul style="padding-left:18px;">
-            <li><b>發動「⚡ 超能過載」：</b>戰鬥中消耗星核微粒（基礎 25 個，可由深淵矩陣降低），使場上所有已晉升防禦塔的有效等級暫時 <b>+3</b>，並解除癱瘓；各塔同時啟用其專屬過載強化效果，持續時間受深淵矩陣加成。</li>
+            <li><b>發動「⚡ 超能過載」：</b>戰鬥中消耗星核微粒（基礎 25 個，可由深淵矩陣降低），解除場上所有已晉升防禦塔的癱瘓，並啟用各塔專屬的超能過載強化效果；持續時間受深淵矩陣加成。</li>
             <li><b>啟動深淵矩陣：</b>解鎖「🌌 深淵矩陣」時，需搭配消耗對應數量的星核微粒（1🔮虛空原晶：25🌟星核微粒）。</li>
           </ul>`
       },
       overdrive: {
         title: '⚡ 全防禦塔超能過載效果',
         html: `
-          <p style="margin-bottom:8px;">超能過載會暫時提高場上所有已晉升防禦塔的有效攻擊、射程、攻速與專屬天賦等級各 3 級，並解除癱瘓。過載期間各塔另有以下專屬效果：</p>
+          <p style="margin-bottom:8px;">超能過載會解除場上所有已晉升防禦塔的癱瘓，並啟用各塔的專屬強化效果。過載期間各塔另有以下專屬效果：</p>
           <ul style="padding-left:18px; margin-bottom:10px;">
             <li><b>精準箭塔：</b>改為箭雨攻擊，鎖定落點後造成半徑 50px 的範圍傷害；距離越遠，箭雨傷害越高。</li>
             <li><b>重型砲塔：</b>改為發射燃燒砲彈，爆炸範圍半徑為 40px，專屬天賦每級再增加 5px。</li>
@@ -3880,34 +3880,32 @@
     function updateTouchPlacementControlsPos() {
       const wrap = document.getElementById('touch-placement-controls');
       if (!wrap || wrap.style.display === 'none' || !placingType || !canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
 
-      // 使用畫布的 CSS 版面尺寸而非 getBoundingClientRect 的縮放後尺寸，
-      // 避免戰鬥畫面經由放大/縮小 transform 後，按鈕座標被重複縮放而錯位。
-      const layoutWidth = canvas.clientWidth || rect.width;
-      const layoutHeight = canvas.clientHeight || rect.height;
-      const screenX = (dragPos.x / canvas.width) * layoutWidth;
-      const screenY = (dragPos.y / canvas.height) * layoutHeight;
+      // 以畫布「實際顯示位置」換算到控制層座標，包含縮放與平移偏移。
+      // 不能只使用畫布寬高，否則縮放後平移至右下等位置時會漏算 left/top。
+      const canvasRect = canvas.getBoundingClientRect();
+      const wrapRect = wrap.getBoundingClientRect();
+      if (!canvasRect.width || !canvasRect.height || !wrapRect.width || !wrapRect.height) return;
+
+      const screenX = canvasRect.left - wrapRect.left + (dragPos.x / canvas.width) * canvasRect.width;
+      const screenY = canvasRect.top - wrapRect.top + (dragPos.y / canvas.height) * canvasRect.height;
 
       const btnConfirm = document.getElementById('touch-place-confirm');
       const btnCancel = document.getElementById('touch-place-cancel');
       const btnHandle = document.getElementById('touch-place-drag-handle');
+      if (!btnConfirm || !btnCancel || !btnHandle) return;
 
-      // 左上角打勾、右上角打叉、正下方四向拖曳把手（並夾在畫布內緣避免超出視窗）
-      const clampX = (v) => Math.max(20, Math.min(rect.width - 20, v));
-      const clampY = (v) => Math.max(20, Math.min(rect.height - 20, v));
+      const clampX = (v) => Math.max(20, Math.min(wrap.clientWidth - 20, v));
+      const clampY = (v) => Math.max(20, Math.min(wrap.clientHeight - 20, v));
 
       btnConfirm.style.left = `${clampX(screenX - 34)}px`;
       btnConfirm.style.top  = `${clampY(screenY - 34)}px`;
-
       btnCancel.style.left  = `${clampX(screenX + 34)}px`;
       btnCancel.style.top   = `${clampY(screenY - 34)}px`;
-
       btnHandle.style.left  = `${clampX(screenX)}px`;
       btnHandle.style.top   = `${clampY(screenY + 44)}px`;
     }
-    
+
     function updateTowerShopUI() {
       const shopContainer = document.getElementById('tower-shop');
       if (!shopContainer) return;
@@ -3978,6 +3976,19 @@
       
       syncActiveCheckpointIfNeeded();
       cancelPlacement(); updateUI();
+    }
+
+    function refreshSelectedTowerPromotionProgress(tower) {
+      if (!tower || selectedTower !== tower || tower.isPromoted) return;
+      const progressEl = document.getElementById('tu-promotion-progress');
+      if (!progressEl || document.getElementById('tower-upgrade-overlay').style.display === 'none') return;
+      const info = TOWER_TYPES[tower.type];
+      if (!info || !info.breakThreshold) return;
+      const value = info.targetType === 'gold'
+        ? (tower.totalGoldEarned || 0)
+        : (tower.totalDamageDealt || 0);
+      const icon = info.targetType === 'gold' ? '💰' : '💥';
+      progressEl.textContent = `${icon}進度:${value.toFixed(0)}/${info.breakThreshold}`;
     }
 
     function checkTowerPromotion(tower) {
@@ -4077,7 +4088,7 @@
       } else {
         let curVal = tInfo.targetType === 'gold' ? (selectedTower.totalGoldEarned || 0) : (selectedTower.totalDamageDealt || 0);
         let labelChar = tInfo.targetType === 'gold' ? '💰' : '💥';
-        breakStatusStr = ` <span style="font-size:10px; color:var(--yellow); font-weight:normal; margin-left:6px;">${labelChar}進度:${curVal.toFixed(0)}/${tInfo.breakThreshold}</span>${isCrackedMode ? ` <button onclick="forcePromoteSelectedTower()" title="直接晉升" style="margin-left:4px;padding:0 4px;border:1px solid var(--yellow);border-radius:5px;background:rgba(255,215,0,.14);cursor:pointer;font-size:12px;line-height:18px;">⬆️</button>` : ''}`;
+        breakStatusStr = ` <span id="tu-promotion-progress" style="font-size:10px; color:var(--yellow); font-weight:normal; margin-left:6px;">${labelChar}進度:${curVal.toFixed(0)}/${tInfo.breakThreshold}</span>${isCrackedMode ? ` <button onclick="forcePromoteSelectedTower()" title="直接晉升" style="margin-left:4px;padding:0 4px;border:1px solid var(--yellow);border-radius:5px;background:rgba(255,215,0,.14);cursor:pointer;font-size:12px;line-height:18px;">⬆️</button>` : ''}`;
       }
       document.getElementById('tu-name').innerHTML = `${nameStr}${breakStatusStr}`;
       
@@ -5082,6 +5093,7 @@
       
       if (sourceTower) {
         sourceTower.totalDamageDealt = (sourceTower.totalDamageDealt || 0) + finalDmg;
+        refreshSelectedTowerPromotionProgress(sourceTower);
         checkTowerPromotion(sourceTower);
       }
       
@@ -6132,6 +6144,7 @@
             window.stats = stats;
 
             t.totalGoldEarned =(t.totalGoldEarned || 0) + earned;
+            refreshSelectedTowerPromotionProgress(t);
 
             checkTowerPromotion(t);
             addFloatingText(t.x, t.y - 15, `+💰${earned}`, '#f1fa8c', 12, true);
