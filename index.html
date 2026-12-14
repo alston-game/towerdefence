@@ -88,6 +88,7 @@
       width: 100%;
       height: 100%;
       cursor: crosshair;
+      touch-action: pan-x pan-y;
     }
 
     #cd-icon-container canvas {
@@ -167,6 +168,10 @@
     .btn-danger { background: var(--danger); color: var(--white); border: none; }
     .btn-danger:hover { background: #ff7777; }
     .btn-active { border: 2px solid var(--primary); box-shadow: 0 0 8px rgba(80, 250, 123, 0.6); }
+    #auto-skills-btn.is-active { background:#1f9d55 !important; border-color:#50fa7b !important; color:#fff !important; box-shadow:0 0 8px rgba(80,250,123,.55); }
+    #auto-skills-btn .auto-skill-spin { display:inline-block; font-size:15px; line-height:1; }
+    #auto-skills-btn.is-active .auto-skill-spin { animation:autoSkillSpin 1.15s linear infinite; }
+    @keyframes autoSkillSpin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
 
     #overdrive-btn { position: relative; background: var(--card-bg); color: #f8f8f2; border: 1px solid var(--border-color); min-width: 145px; overflow: hidden; font-weight: bold; transition: all 0.2s; }
     #overdrive-btn.ready-to-activate {
@@ -234,7 +239,7 @@
     .skill-lock-overlay { position: absolute; inset: 0; background: rgba(10, 10, 15, 0.88); display: flex; justify-content: center; align-items: center; color: var(--danger); font-size: 12px; font-weight: bold; z-index: 20; backdrop-filter: blur(2px); border-radius: 6px; pointer-events: auto; }
     /* 桌面版防禦塔升級介面寬度加寬（245px -> 295px） */
     #tower-upgrade-overlay {
-      position: absolute; bottom: 10px; left: 10px; background: rgba(30, 31, 41, 0.94); border: 1px solid var(--purple); border-radius: 8px; padding: 8px 10px; width: 295px; max-width: 72%; display: none; z-index: 60;
+      position: absolute; bottom: 10px; left: 10px; background: rgba(30, 31, 41, 0.66); border: 1px solid var(--purple); border-radius: 8px; padding: 8px 10px; width: 295px; max-width: 72%; display: none; z-index: 60;
     }
     .upg-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; }
     #confirm-placement-bar { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(30, 31, 41, 0.95); border: 1px solid var(--primary); padding: 10px 20px; border-radius: 30px; display: none; gap: 12px; z-index: 70; }
@@ -683,7 +688,12 @@
         <div class="panel">
           <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
             <span>⚡ 主動技能 (隨時皆可釋放與升級)</span>
-            <button id="reset-skills-cracked-btn" onclick="resetCrackedSection('skills')" title="重置主動技能等級" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:22px; height:22px; align-items:center; justify-content:center; cursor:pointer; font-size:13px;">↺</button>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button id="auto-skills-btn" onclick="toggleAutoSkills()" title="自動施放已解鎖且冷卻完成的主動技能" aria-pressed="false" style="display:inline-flex; align-items:center; gap:4px; background:#555; border:1px solid #777; color:#fff; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:bold; cursor:pointer;">
+                <span class="auto-skill-spin">🔄</span><span>Auto</span>
+              </button>
+              <button id="reset-skills-cracked-btn" onclick="resetCrackedSection('skills')" title="重置主動技能等級" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:22px; height:22px; align-items:center; justify-content:center; cursor:pointer; font-size:13px;">↺</button>
+            </div>
           </div>
           <div class="grid-shop" id="skills-list" style="grid-template-columns: 1fr 1fr;"></div>
         </div>
@@ -1460,7 +1470,7 @@
   <!-- 遊戲核心 JavaScript 控制邏輯與機制 -->
   <script>
     let canvas, ctx;
-    let gameSpeed = 1, isPaused = false, autoWave = false, waveInProgress = false;
+    let gameSpeed = 1, isPaused = false, autoWave = false, waveInProgress = false, autoSkillsEnabled = false;
     let currentWave = 0, hp = 100, maxHp = 100, gold = 300, crystals = 0, starParticles = 0;
     let voidShards = 0;
     window.voidShards = voidShards;
@@ -1903,19 +1913,15 @@
       overdriveWorkers.push({
         id: Date.now() + Math.random(), sourceBuilderId: builder.id,
         x: start.x, y: start.y, pathDistance: total,
-        hp: waveFactor * 100, maxHp: waveFactor * 100,
+        hp: waveFactor * 50, maxHp: waveFactor * 50,
         damage: waveFactor * 10, moveSpeed: 58,
         attackCooldown: 0, contactTimers: Object.create(null), dead: false
       });
     }
     function updateOverdriveWorkers(dt) {
       const builderHuts = towers.filter(t => t.type === 'builder');
-      // 波次一旦結束或被中斷，立即清除所有反擊工人，避免留在路徑上繼續移動/戰鬥。
-      if (!waveInProgress) {
-        overdriveWorkers = [];
-        builderHuts.forEach(builder => { builder.overdriveSquadActive = false; builder.overdriveSpawnTimer = 0; });
-        return;
-      }
+      // 自然波次間隔保留仍存活的工人；暫停在場上，下一波開始後繼續行動。
+      if (!waveInProgress) return;
       if (overdriveState === 'active' && waveInProgress) {
         builderHuts.forEach(builder => {
           if (!builder.overdriveSquadActive) {
@@ -1947,7 +1953,7 @@
             worker.attackCooldown += 1.0;
             takeDamage(target, worker.damage, null);
             if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
-              activeVisualEffects.push({ type: 'workerHammer', x1: worker.x, y1: worker.y, x2: target.x, y2: target.y, life: 0.18, maxLife: 0.18 });
+              activeVisualEffects.push({ type: 'workerHammer', x1: worker.x, y1: worker.y, x2: target.x, y2: target.y, life: 0.28, maxLife: 0.28 });
             }
           }
         } else {
@@ -4259,8 +4265,6 @@
       
       waveInProgress = true; 
       window.waveInProgress = waveInProgress; // 👈 【請在這裡新增這一行】
-      overdriveWorkers = [];
-      towers.filter(t => t.type === 'builder').forEach(builder => { builder.overdriveSquadActive = false; builder.overdriveSpawnTimer = 0; });
       currentWave++; window.currentWave = currentWave; updateUI(); updateSkillUI(); updateTowerShopUI();
       waveSpawnQueue = []; deadEnemyGraveyard = []; waveStarEnemyKills = 0; waveTookDamage = false;
       
@@ -4443,6 +4447,19 @@
       popover.style.top = `${top}px`;
     }
 
+
+    function toggleAutoSkills() {
+      autoSkillsEnabled = !autoSkillsEnabled;
+      const btn = document.getElementById('auto-skills-btn');
+      if (btn) {
+        btn.classList.toggle('is-active', autoSkillsEnabled);
+        btn.setAttribute('aria-pressed', autoSkillsEnabled ? 'true' : 'false');
+        btn.style.background = autoSkillsEnabled ? '#1f9d55' : '#555';
+        btn.style.borderColor = autoSkillsEnabled ? '#50fa7b' : '#777';
+      }
+      showToast(autoSkillsEnabled ? '⚡ 主動技能自動施放已啟動！' : '主動技能自動施放已關閉。', 'towerSkill');
+    }
+
     function updateSkillUI() {
       document.querySelectorAll('.skill-bubble-popover').forEach(p => p.remove());
       const container = document.getElementById('skills-list');
@@ -4541,7 +4558,7 @@
       // 戰鼓激勵：let dur = (s.val + (s.valLv - 1) * 0.5) * skillDurMult;
       // 時空逆流：let revDuration = (s.val + (s.valLv - 1) * 0.25) * skillDurMult;
       const s = activeSkills[key];
-      if (currentWave < s.reqWave) return showToast(`🔒 【${s.name}】需達到第 ${s.reqWave} 波方可解鎖！`, 'towerSkill');
+      if (!isCrackedMode && currentWave < s.reqWave) return showToast(`🔒 【${s.name}】需達到第 ${s.reqWave} 波方可解鎖！`, 'towerSkill');
       if (s.timer > 0) return showToast('技能正在冷卻中！', 'towerSkill');
       s.timer = Math.max(0.1, (s.cd - (s.cdLv - 1) * 0.5) * skillCdMult); // 暴風雪、戰鼓激勵、時空逆流的持續時間乘上 skillDurMult
       playSound('skill');
@@ -5247,6 +5264,9 @@
             const cdElem = document.getElementById(`cd-display-${k}`);
             if (cdElem) cdElem.innerText = s.timer > 0 ? `(${s.timer.toFixed(1)}s)` : '';
           }
+          if (autoSkillsEnabled && s.timer <= 0 && (isCrackedMode || currentWave >= s.reqWave)) {
+            useSkill(k);
+          }
         });
 
         for (let i = meteorQueue.length - 1; i >= 0; i--) {
@@ -5790,7 +5810,10 @@
         let target = path[e.pathIndex + 1];
         if (target) {
           let dx = target.x - e.x, dy = target.y - e.y, dist = Math.hypot(dx, dy);
-          let step = e.speed * speedMult * 60 * dt;
+          const blackHoleLayers = singularityOrbs.reduce((count, orb) =>
+            count + (orb.isOverdriveBlackHole && Math.hypot(e.x - orb.x, e.y - orb.y) <= orb.pullRadius ? 1 : 0), 0);
+          const blackHoleSlow = blackHoleLayers <= 0 ? 0 : (blackHoleLayers === 1 ? 30 : blackHoleLayers === 2 ? 39 : blackHoleLayers === 3 ? 45 : 48);
+          let step = (e.speed - blackHoleSlow / 60) * speedMult * 60 * dt;
           if (dist <= step) { e.x = target.x; e.y = target.y; e.pathIndex++; }
           else { e.x += (dx / dist) * step; e.y += (dy / dist) * step; }
         } else {
@@ -6403,18 +6426,22 @@
             let dist = Math.hypot(target.x - t.x, target.y - t.y);
             let ratio = Math.min(1, Math.max(0, dist / Math.max(1, curRange)));
             let flightDuration = 0.5 + ratio * 0.5;
+            const baseSingularityDamage = TOWER_TYPES.singularity.damage * (1 + (effectiveDmgLv - 1) * 0.1);
+            const overdriveBlackHole = isTowerOverdriveActive(t);
             singularityProjectiles.push({
               startX: t.x, startY: t.y,
-              target: target,
+              target: overdriveBlackHole ? null : target,
               lastX: target.x, lastY: target.y,
-              towerRange: curRange, // 記錄投出時的防禦塔射程
+              lockedX: target.x, lockedY: target.y,
+              towerRange: curRange,
               arcHeight: Math.max(55, dist * 0.42),
               progress: 0,
               duration: flightDuration,
-              baseDmg: TOWER_TYPES.singularity.damage * (1 + (effectiveDmgLv - 1) * 0.1),
+              baseDmg: baseSingularityDamage,
               maxSpikesCount: 8 + (effectiveSpecLv - 1),
               srcTower: t,
-              isPromoted: t.isPromoted
+              isPromoted: t.isPromoted,
+              isOverdriveBlackHole: overdriveBlackHole
             });
           } else {
             const BUILDER_ITEMS = ['screw', 'nut', 'wrench', 'scrap', 'drill', 'clawHammer', 'mallet', 'welder', 'mask'];
@@ -6672,6 +6699,31 @@
         sp.progress += dt / sp.duration;
         let clampedProg = Math.min(1, sp.progress);
 
+        // 已晉升且正在超能過載：投出時鎖定座標，飛行途中不追蹤、不轉移目標。
+        if (sp.isOverdriveBlackHole) {
+          const gx = sp.startX + (sp.lockedX - sp.startX) * clampedProg;
+          const gy = sp.startY + (sp.lockedY - sp.startY) * clampedProg;
+          if (sp.progress >= 1) {
+            const hole = {
+              isOverdriveBlackHole: true, x: sp.lockedX, y: sp.lockedY,
+              radius: 50, damageRadius: 60, pullRadius: 60,
+              spikeTimer: 0, triggeredCount: 1,
+              maxCount: sp.maxSpikesCount, baseDmg: sp.baseDmg * 5,
+              srcTower: sp.srcTower, spikes: [], shrinking: false
+            };
+            // 落地瞬間為第一段 5 倍傷害；後續依原奇點的觸發次數與節奏持續傷害。
+            enemies.forEach(en => {
+              if (!en.dead && !en.teleportState && Math.hypot(en.x - hole.x, en.y - hole.y) <= hole.damageRadius) {
+                takeDamage(en, hole.baseDmg, hole.srcTower);
+              }
+            });
+            singularityOrbs.push(hole);
+            playSound('singularityAttach');
+            singularityProjectiles.splice(i, 1);
+          }
+          continue;
+        }
+
         // 計算小黑洞當前平面座標
         let curBallX = sp.startX + (sp.lastX - sp.startX) * clampedProg;
         let curBallY = sp.startY + (sp.lastY - sp.startY) * clampedProg;
@@ -6744,6 +6796,22 @@
 
       for (let i = singularityOrbs.length - 1; i >= 0; i--) {
         let orb = singularityOrbs[i];
+        if (orb.isOverdriveBlackHole) {
+          if (orb.triggeredCount < orb.maxCount) {
+            orb.spikeTimer += dt;
+            while (orb.spikeTimer >= 0.25 && orb.triggeredCount < orb.maxCount) {
+              orb.spikeTimer -= 0.25;
+              orb.triggeredCount++;
+              playSound('spaceSlash');
+              enemies.forEach(en => {
+                if (!en.dead && !en.teleportState && Math.hypot(en.x - orb.x, en.y - orb.y) <= orb.damageRadius) {
+                  takeDamage(en, orb.baseDmg, orb.srcTower);
+                }
+              });
+            }
+          }
+          continue;
+        }
         if (orb.target && !orb.target.dead) {
           orb.x = orb.target.x;
           orb.y = orb.target.y;
@@ -6800,6 +6868,7 @@
 
       for (let i = singularityOrbs.length - 1; i >= 0; i--) {
         let orb = singularityOrbs[i];
+        if (orb.isOverdriveBlackHole) continue;
         if (orb.target && !orb.target.dead) {
           orb.x = orb.target.x;
           orb.y = orb.target.y;
@@ -6910,8 +6979,7 @@
       if (waveInProgress && enemies.length === 0 && waveSpawnQueue.length === 0) {
         waveInProgress = false;
         window.waveInProgress = waveInProgress; // 👈 【請在這裡新增這一行】
-        overdriveWorkers = [];
-        towers.filter(t => t.type === 'builder').forEach(builder => { builder.overdriveSquadActive = false; builder.overdriveSpawnTimer = 0; });
+        // 自然通關時保留仍存活的建築工人，供下一波接續使用。
         resetBossStates();
         
         checkAchievementsOnWaveComplete();
@@ -6984,6 +7052,29 @@
       ctx.strokeStyle = '#bd93f9'; ctx.lineWidth = 2; ctx.beginPath();
       for (let i = 0; i < 4; i++) ctx.arc(0, 0, 10 + i * 3, i * Math.PI / 2, i * Math.PI / 2 + Math.PI / 3);
       ctx.stroke(); ctx.restore();
+    }
+
+    function drawOverdriveBlackHole(ctx, x, y, radius = 50) {
+      const now = performance.now() * 0.001;
+      ctx.save();
+      ctx.translate(x, y);
+      const glow = ctx.createRadialGradient(0, 0, radius * 0.12, 0, 0, radius * 1.28);
+      glow.addColorStop(0, 'rgba(0,0,0,1)');
+      glow.addColorStop(0.48, 'rgba(4,5,12,0.98)');
+      glow.addColorStop(0.72, 'rgba(25,12,42,0.88)');
+      glow.addColorStop(1, 'rgba(0,255,120,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, radius * 1.28, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.rotate(now * 0.8);
+      ctx.strokeStyle = 'rgba(85,255,170,0.9)'; ctx.lineWidth = 3; ctx.shadowColor = '#00ff88'; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius * 0.96, radius * 0.34, -0.12, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(150,90,255,0.72)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius * 0.78, radius * 0.24, 0.18, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#020207'; ctx.shadowColor = '#000'; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(180,255,220,0.85)'; ctx.lineWidth = 1.8; ctx.shadowColor = '#00ff88'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(0, 0, radius * 0.58, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     }
 
     function drawSingularityEnergyBall(ctx, cx, cy, baseR, scaleFactor = 1.0, spikes = []) {
@@ -8157,9 +8248,14 @@
         activeVisualEffects.forEach(ve => {
           let alpha = ve.life / ve.maxLife;
           if (ve.type === 'workerHammer' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
-            ctx.strokeStyle = 'rgba(255, 190, 75, 0.95)'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(ve.x1, ve.y1); ctx.lineTo(ve.x2, ve.y2); ctx.stroke();
-            ctx.fillStyle = '#ffcf70'; ctx.beginPath(); ctx.arc(ve.x2, ve.y2, 4, 0, Math.PI * 2); ctx.fill();
+            const progress = 1 - alpha;
+            const hx = ve.x1 + (ve.x2 - ve.x1) * progress;
+            const hy = ve.y1 + (ve.y2 - ve.y1) * progress;
+            ctx.save();
+            ctx.shadowColor = '#ff8c00'; ctx.shadowBlur = 16;
+            ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffb347'; ctx.fillText('🔨', hx, hy);
+            ctx.restore();
           }
           if (ve.type === 'overchargeBeam' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
             ctx.strokeStyle = '#002288'; ctx.lineWidth = ve.isPromoted ? 6 : 4; ctx.beginPath(); ctx.moveTo(ve.x1, ve.y1); ctx.lineTo(ve.x2, ve.y2); ctx.stroke();
@@ -8504,8 +8600,12 @@ projectiles.forEach(p => {
       });
 
       singularityOrbs.forEach(orb => {
-        let scale = orb.shrinking ? Math.max(0, orb.shrinkTimer / 0.18) : 1.0;
-        drawSingularityEnergyBall(ctx, orb.x, orb.y, orb.baseRadius, scale, orb.spikes);
+        if (orb.isOverdriveBlackHole) {
+          drawOverdriveBlackHole(ctx, orb.x, orb.y, orb.radius || 50);
+        } else {
+          let scale = orb.shrinking ? Math.max(0, orb.shrinkTimer / 0.18) : 1.0;
+          drawSingularityEnergyBall(ctx, orb.x, orb.y, orb.baseRadius, scale, orb.spikes);
+        }
       });
 
       floatingTexts.forEach(ft => {
@@ -8670,6 +8770,96 @@ projectiles.forEach(p => {
       window.addEventListener('mousemove', () => isMouseInput = true);
       canvas.addEventListener('mousemove', (e) => { isMouseInput = true; handleMove(e.clientX, e.clientY); });
       
+      // 手機/平板戰鬥畫面縮放：畫布在固定視窗內放大，不改變其他介面的版面尺寸。
+      const gameContainer = document.getElementById('game-container');
+      const gameWorkspace = document.getElementById('game-workspace');
+      let battleZoom = 1, battlePanX = 0, battlePanY = 0;
+      let battleBaseWidth = 0, battleBaseHeight = 0, battleTouchState = null;
+      const measureBattleViewport = () => {
+        if (!gameContainer || !canvas) return;
+        const r = gameContainer.getBoundingClientRect();
+        battleBaseWidth = r.width; battleBaseHeight = r.height;
+        applyBattleViewport();
+      };
+      const clampBattlePan = () => {
+        battlePanX = Math.max(battleBaseWidth * (1 - battleZoom), Math.min(0, battlePanX));
+        battlePanY = Math.max(battleBaseHeight * (1 - battleZoom), Math.min(0, battlePanY));
+      };
+      const applyBattleViewport = () => {
+        if (!canvas || !battleBaseWidth || !battleBaseHeight) return;
+        clampBattlePan();
+        canvas.style.position = 'absolute';
+        canvas.style.touchAction = 'none';
+        canvas.style.left = `${battlePanX}px`; canvas.style.top = `${battlePanY}px`;
+        canvas.style.width = `${battleBaseWidth * battleZoom}px`;
+        canvas.style.height = `${battleBaseHeight * battleZoom}px`;
+      };
+      const touchDistance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const touchCenter = (a, b) => ({ x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2 });
+      measureBattleViewport();
+      window.addEventListener('resize', measureBattleViewport);
+      canvas.addEventListener('touchstart', (e) => {
+        if (placingType) return;
+        if (e.touches.length >= 2) {
+          e.preventDefault();
+          const a=e.touches[0], b=e.touches[1], c=touchCenter(a,b);
+          canvas.style.touchAction = 'none';
+          battleTouchState = {
+            mode:'multi', distance:touchDistance(a,b), center:c,
+            zoom:battleZoom, panX:battlePanX, panY:battlePanY,
+            scrollLeft:gameWorkspace ? gameWorkspace.scrollLeft : 0,
+            scrollTop:gameWorkspace ? gameWorkspace.scrollTop : 0
+          };
+        } else if (e.touches.length === 1 && battleZoom > 1.001) {
+          battleTouchState = { mode:'inner-pan', x:e.touches[0].clientX, y:e.touches[0].clientY, panX:battlePanX, panY:battlePanY, moved:false };
+        } else if (e.touches.length === 1) {
+          // 原始比例單指：拖曳整個工作區；未移動的點擊仍保留選塔功能。
+          battleTouchState = { mode:'outer-pan', x:e.touches[0].clientX, y:e.touches[0].clientY,
+            scrollLeft:gameWorkspace ? gameWorkspace.scrollLeft : 0,
+            scrollTop:gameWorkspace ? gameWorkspace.scrollTop : 0, moved:false };
+        } else {
+          battleTouchState = null;
+        }
+      }, { passive:false });
+      canvas.addEventListener('touchmove', (e) => {
+        if (placingType || !battleTouchState) return;
+        if (battleTouchState.mode === 'inner-pan' && e.touches.length === 1) {
+          const dx=e.touches[0].clientX-battleTouchState.x, dy=e.touches[0].clientY-battleTouchState.y;
+          if (Math.hypot(dx,dy)>4) { e.preventDefault(); battleTouchState.moved=true; }
+          battlePanX = battleTouchState.panX + dx;
+          battlePanY = battleTouchState.panY + dy;
+          applyBattleViewport();
+        } else if (battleTouchState.mode === 'outer-pan' && e.touches.length === 1 && gameWorkspace) {
+          const dx=e.touches[0].clientX-battleTouchState.x, dy=e.touches[0].clientY-battleTouchState.y;
+          if (Math.hypot(dx,dy)>4) { e.preventDefault(); battleTouchState.moved=true; }
+          gameWorkspace.scrollLeft=battleTouchState.scrollLeft-dx;
+          gameWorkspace.scrollTop=battleTouchState.scrollTop-dy;
+        } else if (battleTouchState.mode === 'multi' && e.touches.length >= 2) {
+          e.preventDefault();
+          const a=e.touches[0], b=e.touches[1], c=touchCenter(a,b);
+          const d=touchDistance(a,b), delta=Math.abs(d-battleTouchState.distance);
+          if (delta > 7) {
+            const nextZoom=Math.max(1,Math.min(3.0,battleTouchState.zoom * d / Math.max(1,battleTouchState.distance)));
+            const ratio=nextZoom / battleTouchState.zoom;
+            const rect=gameContainer.getBoundingClientRect();
+            const cx=c.x-rect.left, cy=c.y-rect.top;
+            const c0x=battleTouchState.center.x-rect.left, c0y=battleTouchState.center.y-rect.top;
+            battlePanX=cx-(c0x-battleTouchState.panX)*ratio;
+            battlePanY=cy-(c0y-battleTouchState.panY)*ratio;
+            battleZoom=nextZoom;
+            applyBattleViewport();
+          } else if (gameWorkspace) {
+            // 放大狀態雙指同向移動：拖曳整個工作區（與原本外層拖曳一致）。
+            const dx=c.x-battleTouchState.center.x, dy=c.y-battleTouchState.center.y;
+            gameWorkspace.scrollLeft=battleTouchState.scrollLeft-dx;
+            gameWorkspace.scrollTop=battleTouchState.scrollTop-dy;
+          }
+        }
+      }, { passive:false });
+      const finishBattleTouch = () => { battleTouchState = null; canvas.style.touchAction = 'none'; };
+      canvas.addEventListener('touchend', finishBattleTouch, { passive:true });
+      canvas.addEventListener('touchcancel', finishBattleTouch, { passive:true });
+
       // 支援手機/平板單指按住並拖曳放置防禦塔（並防止觸發外層畫面橫向滑動）
       canvas.addEventListener('touchstart', (e) => {
         isMouseInput = false;
