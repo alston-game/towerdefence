@@ -123,7 +123,7 @@
     }
 
     /* 4. 戰鬥畫面內 UI 與按鈕、卡片、彈窗細部樣式 */
-    #boss-hp-container { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); width: 480px; background: rgba(0, 0, 0, 0.85); border: 2px solid var(--danger); border-radius: 10px; padding: 8px 14px; display: none; text-align: center; z-index: 30; pointer-events: none; }
+    #boss-hp-container { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); width: 480px; background: rgba(0, 0, 0, 0.30); border: 2px solid var(--danger); border-radius: 10px; padding: 8px 14px; display: none; text-align: center; z-index: 30; pointer-events: none; }
     #boss-hp-title { font-size: 14px; color: var(--danger); font-weight: bold; margin-bottom: 4px; }
     #boss-hp-bar-bg { position: relative; width: 100%; height: 14px; background: #411; border-radius: 7px; overflow: hidden; border: 1px solid #f66; }
     #boss-hp-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #f11, #f70); transition: width 0.1s linear; }
@@ -169,7 +169,11 @@
     .btn-danger:hover { background: #ff7777; }
     .btn-active { border: 2px solid var(--primary); box-shadow: 0 0 8px rgba(80, 250, 123, 0.6); }
     #auto-skills-btn.is-active { background:#1f9d55 !important; border-color:#50fa7b !important; color:#fff !important; box-shadow:0 0 8px rgba(80,250,123,.55); }
-    #auto-skills-btn .auto-skill-spin { display:inline-block; font-size:15px; line-height:1; }
+    #auto-skills-btn .auto-skill-spin {
+      display:inline-flex; align-items:center; justify-content:center;
+      width:20px; height:20px; flex:0 0 20px; border:1.5px solid currentColor;
+      border-radius:50%; font-size:13px; line-height:1; transform-origin:50% 50%;
+    }
     #auto-skills-btn.is-active .auto-skill-spin { animation:autoSkillSpin 1.15s linear infinite; }
     @keyframes autoSkillSpin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
 
@@ -239,7 +243,7 @@
     .skill-lock-overlay { position: absolute; inset: 0; background: rgba(10, 10, 15, 0.88); display: flex; justify-content: center; align-items: center; color: var(--danger); font-size: 12px; font-weight: bold; z-index: 20; backdrop-filter: blur(2px); border-radius: 6px; pointer-events: auto; }
     /* 桌面版防禦塔升級介面寬度加寬（245px -> 295px） */
     #tower-upgrade-overlay {
-      position: absolute; bottom: 10px; left: 10px; background: rgba(30, 31, 41, 0.66); border: 1px solid var(--purple); border-radius: 8px; padding: 8px 10px; width: 295px; max-width: 72%; display: none; z-index: 60;
+      position: absolute; bottom: 10px; left: 10px; background: rgba(30, 31, 41, 0.35); border: 1px solid var(--purple); border-radius: 8px; padding: 8px 10px; width: 295px; max-width: 72%; display: none; z-index: 60;
     }
     .upg-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; }
     #confirm-placement-bar { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(30, 31, 41, 0.95); border: 1px solid var(--primary); padding: 10px 20px; border-radius: 30px; display: none; gap: 12px; z-index: 70; }
@@ -690,7 +694,7 @@
             <span>⚡ 主動技能 (隨時皆可釋放與升級)</span>
             <div style="display:flex; align-items:center; gap:6px;">
               <button id="auto-skills-btn" onclick="toggleAutoSkills()" title="自動施放已解鎖且冷卻完成的主動技能" aria-pressed="false" style="display:inline-flex; align-items:center; gap:4px; background:#555; border:1px solid #777; color:#fff; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:bold; cursor:pointer;">
-                <span class="auto-skill-spin">🔄</span><span>Auto</span>
+                <span class="auto-skill-spin" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.8 7A6.2 6.2 0 0 0 4.2 6L2.8 8"/><path d="M2.8 4.8V8h3.2"/><path d="M4.2 13A6.2 6.2 0 0 0 15.8 14l1.4-2"/><path d="M17.2 15.2V12H14"/></svg></span><span>Auto</span>
               </button>
               <button id="reset-skills-cracked-btn" onclick="resetCrackedSection('skills')" title="重置主動技能等級" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:22px; height:22px; align-items:center; justify-content:center; cursor:pointer; font-size:13px;">↺</button>
             </div>
@@ -926,6 +930,7 @@
         <button class="checkpoint-select-btn" onclick="openGuideDetail('gold')" style="text-align:left; color:var(--yellow);">2. 💰 金幣</button>
         <button class="checkpoint-select-btn" onclick="openGuideDetail('crystal')" style="text-align:left; color:#8be9fd;">3. 💎 如何獲取鑽石</button>
         <button class="checkpoint-select-btn" onclick="openGuideDetail('particle')" style="text-align:left; color:#ffd700;">4. 🌟 如何獲取星核微粒</button>
+        <button class="checkpoint-select-btn" onclick="openGuideDetail('overdrive')" style="text-align:left; color:var(--orange);">⚡ 超能過載效果總覽</button>
         <button class="checkpoint-select-btn" onclick="openGuideDetail('voidShard')" style="text-align:left; color:#e0aaff;">5. 🔮 如何獲取虛空原晶</button>
       </div>
       <button class="btn" onclick="switchModal('game-guide-modal', 'settings-modal')" style="margin-top:15px; width:100%;">關閉 [Esc]</button>
@@ -3113,9 +3118,40 @@
           </ul>
           <div style="color:var(--cyan); font-weight:bold; margin-bottom:4px;">星核微粒有什麼用？</div>
           <ul style="padding-left:18px;">
-            <li><b>發動「⚡ 超能過載」：</b>戰鬥中消耗 25 個星核微粒（可透過深淵矩陣降低花費），使場上所有已晉升防禦塔全等級暫時 <b>+3</b> 並解除癱瘓效果。</li>
+            <li><b>發動「⚡ 超能過載」：</b>戰鬥中消耗星核微粒（基礎 25 個，可由深淵矩陣降低），使場上所有已晉升防禦塔的有效等級暫時 <b>+3</b>，並解除癱瘓；各塔同時啟用其專屬過載強化效果，持續時間受深淵矩陣加成。</li>
             <li><b>啟動深淵矩陣：</b>解鎖「🌌 深淵矩陣」時，需搭配消耗對應數量的星核微粒（1🔮虛空原晶：25🌟星核微粒）。</li>
           </ul>`
+      },
+      overdrive: {
+        title: '⚡ 全防禦塔超能過載效果',
+        html: `
+          <p style="margin-bottom:8px;">超能過載會暫時提高場上所有已晉升防禦塔的有效攻擊、射程、攻速與專屬天賦等級各 3 級，並解除癱瘓。過載期間各塔另有以下專屬效果：</p>
+          <ul style="padding-left:18px; margin-bottom:10px;">
+            <li><b>精準箭塔：</b>改為箭雨攻擊，鎖定落點後造成半徑 50px 的範圍傷害；距離越遠，箭雨傷害越高。</li>
+            <li><b>重型砲塔：</b>改為發射燃燒砲彈，爆炸範圍半徑為 40px，專屬天賦每級再增加 5px。</li>
+            <li><b>寒冰法塔：</b>攻擊速度提升為 4 倍、冰晶飛行速度提升為 2 倍，並改為隨機選取射程內敵人。</li>
+            <li><b>點金之塔：</b>產金速度提升為 10 倍，保留原本專精與深淵矩陣產金加成。</li>
+            <li><b>特斯拉電塔：</b>每輪充能除主攻擊外，會在充能 34% 與 67% 時各追加一次完整連鎖雷電；每次連鎖目標數依專屬天賦等級提升。</li>
+            <li><b>震盪重錘：</b>重錘命中後會啟動兩階段地面裂痕，充能過程向外蔓延；第二階段範圍、傷害與擊退效果加倍。</li>
+            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合；主目標最高增傷 300%（專屬天賦每級再增加 40%），並同時攻擊最多 4 個以上命中點。</li>
+            <li><b>建築工人小屋：</b>每座工人小屋召喚一名支援工人，之後每 2 秒再召喚一名；工人會攻擊敵人、阻擋敵人，並讓範圍內防禦塔免疫癱瘓。</li>
+            <li><b>超能樞紐：</b>滿能量進入超能狀態後，過載期間仍可持續攻擊，延續射線攻擊與能量支援。</li>
+            <li><b>虛空奇點塔：</b>改為投擲固定落點的黑洞，造成多段範圍傷害並減緩範圍內敵人移動速度。</li>
+          </ul>
+          <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">各塔晉升門檻</div>
+          <ul style="padding-left:18px;">
+            <li>精準箭塔：累積傷害 200,000</li>
+            <li>重型砲塔：累積傷害 642,000</li>
+            <li>寒冰法塔：累積傷害 63,600</li>
+            <li>點金之塔：累積產金量 75,000</li>
+            <li>特斯拉電塔：累積傷害 850,000</li>
+            <li>震盪重錘：累積傷害 144,000</li>
+            <li>地獄之塔：累積傷害 1,120,000</li>
+            <li>建築工人小屋：累積傷害 64,000</li>
+            <li>超能樞紐：累積傷害 100,000</li>
+            <li>虛空奇點塔：累積傷害 350,000</li>
+          </ul>
+          <p style="margin-top:8px;color:#aaa;font-size:11px;">門檻依各防禦塔的晉升設定；過載等級加成不會永久提高塔的基礎等級。</p>`
       },
       voidShard: {
         title: '🔮 虛空原晶系統說明',
@@ -3847,8 +3883,12 @@
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
 
-      const screenX = (dragPos.x / canvas.width) * rect.width;
-      const screenY = (dragPos.y / canvas.height) * rect.height;
+      // 使用畫布的 CSS 版面尺寸而非 getBoundingClientRect 的縮放後尺寸，
+      // 避免戰鬥畫面經由放大/縮小 transform 後，按鈕座標被重複縮放而錯位。
+      const layoutWidth = canvas.clientWidth || rect.width;
+      const layoutHeight = canvas.clientHeight || rect.height;
+      const screenX = (dragPos.x / canvas.width) * layoutWidth;
+      const screenY = (dragPos.y / canvas.height) * layoutHeight;
 
       const btnConfirm = document.getElementById('touch-place-confirm');
       const btnCancel = document.getElementById('touch-place-cancel');
@@ -4212,13 +4252,18 @@
         let paralyzeReduce = w >= 15 ? Math.min(0.70, 0.05 + Math.floor((w - 15) / 5) * 0.05) : 0;
         let kbReduce = w >= 15 ? Math.min(0.70, Math.floor((w - 15) / 5) * 0.05) : 0;
         let reversalReduce = w >= 25 ? Math.min(0.70, 0.05 + Math.floor((w - 25) / 5) * 0.05) : 0;
-        
+        let gravityReduce = w >= 30 ? Math.min(0.70, 0.05 + Math.floor((w - 30) / 5) * 0.05) : 0;
+
         let resParts = [];
         if (freezeReduce > 0) resParts.push(`冰凍效果減免 ${Math.round(freezeReduce * 100)}%`);
         if (paralyzeReduce > 0) resParts.push(`麻痺時間減免 ${Math.round(paralyzeReduce * 100)}%`);
         if (kbReduce > 0) resParts.push(`擊退距離減免 ${Math.round(kbReduce * 100)}%`);
         if (reversalReduce > 0) resParts.push(`時空逆流時間減免 ${Math.round(reversalReduce * 100)}%`);
-        resistances = resParts.length > 0 ? resParts.join(' | ') : '無';
+        if (gravityReduce > 0) resParts.push(`引力效果減免 ${Math.round(gravityReduce * 100)}%`);
+        const allBossResists = [freezeReduce, paralyzeReduce, kbReduce, reversalReduce, gravityReduce];
+        resistances = allBossResists.every(v => v === allBossResists[0])
+          ? `所有負面狀態效果降低 ${Math.round(allBossResists[0] * 100)}%`
+          : (resParts.length > 0 ? resParts.join(' | ') : '無');
 
         let shockRadius = Math.min(110, 50 + Math.floor((w - 10) / 5) * 8);
         let shockDisTimer = w >= 70 ? 5.0 : (w >= 55 ? 4.0 : 3.0);
@@ -4244,8 +4289,12 @@
         let freezeReduce = Math.min(0.70, Math.floor((targetW - 5) / 5) * 0.05);
         let paralyzeReduce = Math.min(0.70, 0.05 + Math.floor((targetW - 15) / 5) * 0.05);
         let kbReduce = Math.min(0.70, Math.floor((targetW - 15) / 5) * 0.05);
-        let reversalReduce = Math.min(0.70, 0.05 + Math.floor((w - 25) / 5) * 0.05);
-        resistances = `冰凍效果減免 ${Math.round(freezeReduce * 100)}% | 麻痺時間減免 ${Math.round(paralyzeReduce * 100)}% | 擊退距離減免 ${Math.round(kbReduce * 100)}% | 時空逆流時間減免 ${Math.round(reversalReduce * 100)}%`;
+        let reversalReduce = Math.min(0.70, 0.05 + Math.floor((targetW - 25) / 5) * 0.05);
+        let gravityReduce = Math.min(0.70, 0.05 + Math.floor((targetW - 30) / 5) * 0.05);
+        const abyssResists = [freezeReduce, paralyzeReduce, kbReduce, reversalReduce, gravityReduce];
+        resistances = abyssResists.every(v => v === abyssResists[0])
+          ? `所有負面狀態效果降低 ${Math.round(abyssResists[0] * 100)}%`
+          : `冰凍效果減免 ${Math.round(freezeReduce * 100)}% | 麻痺時間減免 ${Math.round(paralyzeReduce * 100)}% | 擊退距離減免 ${Math.round(kbReduce * 100)}% | 時空逆流時間減免 ${Math.round(reversalReduce * 100)}% | 引力效果減免 ${Math.round(gravityReduce * 100)}%`;
 
         skills = [
           '🌀【虛空旋渦】每 7.5 秒開啟持續 3 秒的黑色旋渦，期間免疫所有傷害並將受到傷害的 40% 轉化為治療。',
@@ -4399,6 +4448,7 @@
         let paralyzeReduce = currentWave >= 15 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 15) / 5) * 0.05) : 0;
         let kbReduce = currentWave >= 15 ? Math.min(0.70, Math.floor((currentWave - 15) / 5) * 0.05) : 0;
         let reversalReduce = currentWave >= 25 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 25) / 5) * 0.05) : 0;
+        let gravityReduce = currentWave >= 30 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 30) / 5) * 0.05) : 0;
         let shockCdSec = currentWave >= 70 ? 8 : (currentWave >= 55 ? 9 : 10);
         
         waveSpawnQueue.push({
@@ -4407,6 +4457,7 @@
           paralyzeEffectiveness: 1.0 - paralyzeReduce,
           knockbackEffectiveness: 1.0 - kbReduce,
           reversalEffectiveness: 1.0 - reversalReduce,
+          gravityEffectiveness: 1.0 - gravityReduce,
           shockTimer: 0, shockInterval: shockCdSec, shockRadius: Math.min(110, 50 + Math.floor((currentWave - 10) / 5) * 8), beamTimer: 0, stopTimer: 0, isEnraged: false,
           isAbyssBoss: isAbyss, abyssCycleTimer: isAbyss ? 4.0 : 0, abyssAbsorbTimer: 0, abyssPauseTimer: 0
         });
@@ -4568,18 +4619,18 @@
         for (let i = 0; i < 5; i++) {
           meteorQueue.push({ delayTimer: i * 1.0, damage: perDmg });
         }
-        showToast(`☄️ 召喚流星雨！5 顆爆破流星即將連續降臨！`, 'towerSkill');
+        if (!autoSkillsEnabled) showToast(`☄️ 召喚流星雨！5 顆爆破流星即將連續降臨！`, 'towerSkill');
       } else if (key === 'blizzard') {
         let dur = (s.val + (s.valLv - 1) * 0.5) * skillDurMult;
         enemies.forEach(e => !e.immuneTimer && !e.lightShieldImmune && (e.freezeTimer = dur));
         activeVisualEffects.push({ type: 'blizzard', life: dur, maxLife: dur });
         startBlizzardSound();
-        showToast(`❄ 暴風雪降臨！全場敵軍冰封 ${dur.toFixed(1)} 秒！`, 'towerSkill');
+        if (!autoSkillsEnabled) showToast(`❄ 暴風雪降臨！全場敵軍冰封 ${dur.toFixed(1)} 秒！`, 'towerSkill');
       } else if (key === 'warDrum') {
         let dur = (s.val + (s.valLv - 1) * 0.5) * skillDurMult; // 加上 * skillDurMult
         towers.forEach(t => t.drumTimer = dur);
         activeVisualEffects.push({ type: 'warDrum', life: 1.2, maxLife: 1.2 });
-        showToast(`🥁 戰鼓響起！全塔攻擊與生產速度提升 100% 保持 ${dur.toFixed(1)} 秒！`, 'towerSkill');
+        if (!autoSkillsEnabled) showToast(`🥁 戰鼓響起！全塔攻擊與生產速度提升 100% 保持 ${dur.toFixed(1)} 秒！`, 'towerSkill');
       } else if (key === 'timeReversal') {
         let revDuration = (s.val + (s.valLv - 1) * 0.25) * skillDurMult;
         enemies.forEach(e => {
@@ -4596,19 +4647,19 @@
             }
           }
         });
-        showToast(`⏳ 時空逆流發動！所有敵人退回出生點持續 ${revDuration.toFixed(2)} 秒！`, 'towerSkill');
+        if (!autoSkillsEnabled) showToast(`⏳ 時空逆流發動！所有敵人退回出生點持續 ${revDuration.toFixed(2)} 秒！`, 'towerSkill');
       } else if (key === 'targetMark') {
         let markTimes = s.val + (s.valLv - 1);
         for (let i = 0; i < markTimes; i++) {
           targetMarkQueue.push({ delayTimer: i * 0.2 });
         }
-        showToast(`🎯 發動目標標記！準備隨機標記 ${markTimes} 名敵人！`, 'towerSkill');
+        if (!autoSkillsEnabled) showToast(`🎯 發動目標標記！準備隨機標記 ${markTimes} 名敵人！`, 'towerSkill');
       } else if (key === 'barrier') {
         let frontEnemy = enemies.slice().sort((a,b) => b.pathIndex - a.pathIndex)[0];
         let spawnX = frontEnemy ? frontEnemy.x : 200, spawnY = frontEnemy ? frontEnemy.y : 180;
         let barrierHp = s.val + (s.valLv - 1) * 250;
         barriers.push({ x: spawnX, y: spawnY, hp: barrierHp, maxHp: barrierHp, attackTimer: 0 });
-        showToast('🛡 成功召喚大地障礙土牆！', 'towerSkill');
+        if (!autoSkillsEnabled) showToast('🛡 成功召喚大地障礙土牆！', 'towerSkill');
       }
     }
 
@@ -5231,7 +5282,8 @@
             freezeEffectiveness: eData.freezeEffectiveness !== undefined ? eData.freezeEffectiveness : (eData.type === 'sage' ? 0.6 : (eData.type.startsWith('scout') || eData.type === 'general' || eData.type === 'mage' || eData.type === 'archmage' ? 0.8 : 1.0)),
             paralyzeEffectiveness: eData.paralyzeEffectiveness !== undefined ? eData.paralyzeEffectiveness : (eData.type === 'sage' ? 0.6 : (eData.type === 'general' || eData.type === 'mage' || eData.type === 'archmage' ? 0.8 : 1.0)),
             paralyzeImmunity: !!eData.paralyzeImmunity,
-            knockbackEffectiveness: eData.knockbackEffectiveness !== undefined ? eData.knockbackEffectiveness : (eData.type === 'sage' ? 0.6 : (eData.type === 'general' || eData.type === 'mage' || eData.type === 'archmage' ? 0.8 : 1.0)),
+            knockbackEffectiveness: eData.knockbackEffectiveness !== undefined ? eData.knockbackEffectiveness : (eData.type === 'sage' || eData.type === 'thunder_lord' || eData.type === 'soul_linker' ? 0.6 : (eData.type === 'general' || eData.type === 'mage' || eData.type === 'archmage' ? 0.8 : 1.0)),
+            gravityEffectiveness: eData.gravityEffectiveness !== undefined ? eData.gravityEffectiveness : (['sage', 'thunder_lord', 'soul_linker'].includes(eData.type) ? 0.6 : (['general', 'mage', 'archmage'].includes(eData.type) ? 0.8 : 1.0)),
             reversalEffectiveness: eData.reversalEffectiveness !== undefined ? eData.reversalEffectiveness : (eData.type === 'sage' ? 0.6 : (eData.type === 'general' || eData.type === 'mage' || eData.type === 'archmage' ? 0.8 : 1.0)),
             pathIndex: 0, freezeTimer: currentBlizzardTimer, stunTimer: 0, immuneTimer: 0, reversalTimer: 0,
             fireballTimer: eData.type === 'mage' ? 8.0 * (0.4 + Math.random() * 0.2) : 0, // 法師冷卻 8s -> 首次 3.2~4.8s 釋放
@@ -5812,8 +5864,10 @@
           let dx = target.x - e.x, dy = target.y - e.y, dist = Math.hypot(dx, dy);
           const blackHoleLayers = singularityOrbs.reduce((count, orb) =>
             count + (orb.isOverdriveBlackHole && Math.hypot(e.x - orb.x, e.y - orb.y) <= orb.pullRadius ? 1 : 0), 0);
-          const blackHoleSlow = blackHoleLayers <= 0 ? 0 : (blackHoleLayers === 1 ? 30 : blackHoleLayers === 2 ? 39 : blackHoleLayers === 3 ? 45 : 48);
-          let step = (e.speed - blackHoleSlow / 60) * speedMult * 60 * dt;
+          const blackHoleSlowBase = blackHoleLayers <= 0 ? 0 : (blackHoleLayers === 1 ? 30 : blackHoleLayers === 2 ? 39 : blackHoleLayers === 3 ? 45 : 48);
+          const gravityEffectiveness = e.gravityEffectiveness !== undefined ? e.gravityEffectiveness : 1.0;
+          const blackHoleSlow = blackHoleSlowBase * gravityEffectiveness;
+          let step = Math.max(0, e.speed - blackHoleSlow / 60) * speedMult * 60 * dt;
           if (dist <= step) { e.x = target.x; e.y = target.y; e.pathIndex++; }
           else { e.x += (dx / dist) * step; e.y += (dy / dist) * step; }
         } else {
@@ -5911,12 +5965,18 @@
         let paralyzeReduce = currentWave >= 15 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 15) / 5) * 0.05) : 0;
         let kbReduce = currentWave >= 15 ? Math.min(0.70, Math.floor((currentWave - 15) / 5) * 0.05) : 0;
         let reversalReduce = currentWave >= 25 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 25) / 5) * 0.05) : 0;
+        let gravityReduce = currentWave >= 30 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 30) / 5) * 0.05) : 0;
 
         let traitTexts = [];
         if (freezeReduce > 0) traitTexts.push(`冰凍效果減免: ${Math.round(freezeReduce * 100)}%`);
         if (paralyzeReduce > 0) traitTexts.push(`麻痺時間減免: ${Math.round(paralyzeReduce * 100)}%`);
         if (kbReduce > 0) traitTexts.push(`擊退距離減免: ${Math.round(kbReduce * 100)}%`);
         if (reversalReduce > 0) traitTexts.push(`時空逆流時間減免: ${Math.round(reversalReduce * 100)}%`);
+        if (gravityReduce > 0) traitTexts.push(`引力效果減免: ${Math.round(gravityReduce * 100)}%`);
+        const bossResistsForUI = [freezeReduce, paralyzeReduce, kbReduce, reversalReduce, gravityReduce];
+        if (bossResistsForUI.every(v => v === bossResistsForUI[0])) {
+          traitTexts = [`所有負面狀態效果降低 ${Math.round(bossResistsForUI[0] * 100)}%`];
+        }
         if (boss.isEnraged) {
           let incRate = currentWave >= 90 ? 30 : (currentWave >= 75 ? 25 : (currentWave >= 60 ? 20 : 15));
           traitTexts.push(`🔥 狂暴中 (速度 +${incRate}%)`);
@@ -6706,10 +6766,10 @@
           if (sp.progress >= 1) {
             const hole = {
               isOverdriveBlackHole: true, x: sp.lockedX, y: sp.lockedY,
-              radius: 50, damageRadius: 60, pullRadius: 60,
+              radius: 60, damageRadius: 60, pullRadius: 60,
               spikeTimer: 0, triggeredCount: 1,
               maxCount: sp.maxSpikesCount, baseDmg: sp.baseDmg * 5,
-              srcTower: sp.srcTower, spikes: [], shrinking: false
+              srcTower: sp.srcTower, spikes: [], fading: false, fadeTimer: 0, fadeDuration: 0.3
             };
             // 落地瞬間為第一段 5 倍傷害；後續依原奇點的觸發次數與節奏持續傷害。
             enemies.forEach(en => {
@@ -6797,6 +6857,14 @@
       for (let i = singularityOrbs.length - 1; i >= 0; i--) {
         let orb = singularityOrbs[i];
         if (orb.isOverdriveBlackHole) {
+          if (orb.fading) {
+            orb.fadeTimer -= dt;
+            if (orb.fadeTimer <= 0) {
+              singularityOrbs.splice(i, 1);
+              continue;
+            }
+            continue;
+          }
           if (orb.triggeredCount < orb.maxCount) {
             orb.spikeTimer += dt;
             while (orb.spikeTimer >= 0.25 && orb.triggeredCount < orb.maxCount) {
@@ -6808,6 +6876,12 @@
                   takeDamage(en, orb.baseDmg, orb.srcTower);
                 }
               });
+              if (orb.triggeredCount >= orb.maxCount) {
+                // 最後一次傷害結束後，0.3 秒內以平滑的放大-縮小動畫消散。
+                orb.fading = true;
+                orb.fadeTimer = orb.fadeDuration || 0.3;
+                break;
+              }
             }
           }
           continue;
@@ -7054,26 +7128,78 @@
       ctx.stroke(); ctx.restore();
     }
 
-    function drawOverdriveBlackHole(ctx, x, y, radius = 50) {
+    function drawOverdriveBlackHole(ctx, x, y, radius = 60, scale = 1, alpha = 1) {
       const now = performance.now() * 0.001;
+      const rx = radius;
+      const ry = radius * 0.34;
+      const coreR = radius * 0.52;
+
       ctx.save();
       ctx.translate(x, y);
-      const glow = ctx.createRadialGradient(0, 0, radius * 0.12, 0, 0, radius * 1.28);
-      glow.addColorStop(0, 'rgba(0,0,0,1)');
-      glow.addColorStop(0.48, 'rgba(4,5,12,0.98)');
-      glow.addColorStop(0.72, 'rgba(25,12,42,0.88)');
-      glow.addColorStop(1, 'rgba(0,255,120,0)');
-      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, radius * 1.28, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.rotate(now * 0.8);
-      ctx.strokeStyle = 'rgba(85,255,170,0.9)'; ctx.lineWidth = 3; ctx.shadowColor = '#00ff88'; ctx.shadowBlur = 14;
-      ctx.beginPath(); ctx.ellipse(0, 0, radius * 0.96, radius * 0.34, -0.12, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(150,90,255,0.72)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(0, 0, radius * 0.78, radius * 0.24, 0.18, 0, Math.PI * 2); ctx.stroke();
+      ctx.scale(scale, scale);
+      ctx.globalAlpha *= Math.max(0, Math.min(1, alpha));
+
+      // 上半環先畫在核心下方；不旋轉整體，只讓環上的能量沿軌道逆時針流動。
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0,255,102,0.72)';
+      ctx.lineWidth = 9;
+      ctx.shadowColor = '#00ff66';
+      ctx.shadowBlur = 13;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#020207'; ctx.shadowColor = '#000'; ctx.shadowBlur = 16;
-      ctx.beginPath(); ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(180,255,220,0.85)'; ctx.lineWidth = 1.8; ctx.shadowColor = '#00ff88'; ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.arc(0, 0, radius * 0.58, 0, Math.PI * 2); ctx.stroke();
+
+      // 黑洞本體只有內部圓形，移除原本外圍的大圓形底色。
+      ctx.fillStyle = '#020407';
+      ctx.shadowColor = '#000000';
+      ctx.shadowBlur = 15;
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 沿用原奇點的綠色邊框光效。
+      ctx.strokeStyle = 'rgba(0,255,102,0.95)';
+      ctx.lineWidth = 2.6;
+      ctx.shadowColor = '#00ff66';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR + 1.2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 下半環置於核心之上，形成環繞黑洞前方的立體遮擋。
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-rx - 4, 0, (rx + 4) * 2, ry + 14);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(0,255,102,0.96)';
+      ctx.lineWidth = 9;
+      ctx.shadowColor = '#00ff66';
+      ctx.shadowBlur = 15;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.restore();
+
+      // 逆時針流轉的綠色光流，沿橢圓軌道移動，不改變環的朝向。
+      const flowAngle = -now * 2.2;
+      for (let k = 0; k < 3; k++) {
+        const a0 = flowAngle - k * (Math.PI * 2 / 3);
+        ctx.beginPath();
+        for (let j = 0; j <= 18; j++) {
+          const a = a0 - (j / 18) * 0.72;
+          const px = Math.cos(a) * rx;
+          const py = Math.sin(a) * ry;
+          if (j === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = `rgba(150,255,190,${0.95 - k * 0.16})`;
+        ctx.lineWidth = 3.2;
+        ctx.shadowColor = '#00ff66';
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+      }
+
       ctx.restore();
     }
 
@@ -7924,6 +8050,27 @@
         ctx.restore();
       });
 
+      // 黑洞圖層：位於大魔導師陣法之上、所有敵人之下。
+      singularityOrbs.forEach(orb => {
+        if (!orb.isOverdriveBlackHole) return;
+        let scale = 1, alpha = 1;
+        if (orb.fading) {
+          const duration = orb.fadeDuration || 0.3;
+          const progress = Math.max(0, Math.min(1, 1 - orb.fadeTimer / duration));
+          // 前 20% 輕柔放大，後 80% 使用 smoothstep 快速收縮至消失。
+          if (progress < 0.2) {
+            const t = progress / 0.2;
+            scale = 1 + 0.12 * (t * t * (3 - 2 * t));
+          } else {
+            const t = (progress - 0.2) / 0.8;
+            const eased = t * t * (3 - 2 * t);
+            scale = 1.12 * (1 - eased);
+            alpha = 1 - eased;
+          }
+        }
+        drawOverdriveBlackHole(ctx, orb.x, orb.y, orb.radius || 60, scale, alpha);
+      });
+
       const linkFlowT = performance.now() * 0.0025;
       enemies.forEach(linker => {
         if (linker.dead || !linker.soulLinks || linker.soulLinks.length === 0) return;
@@ -8600,12 +8747,9 @@ projectiles.forEach(p => {
       });
 
       singularityOrbs.forEach(orb => {
-        if (orb.isOverdriveBlackHole) {
-          drawOverdriveBlackHole(ctx, orb.x, orb.y, orb.radius || 50);
-        } else {
-          let scale = orb.shrinking ? Math.max(0, orb.shrinkTimer / 0.18) : 1.0;
-          drawSingularityEnergyBall(ctx, orb.x, orb.y, orb.baseRadius, scale, orb.spikes);
-        }
+        if (orb.isOverdriveBlackHole) return; // 已在敵人繪製前的專用圖層繪製
+        let scale = orb.shrinking ? Math.max(0, orb.shrinkTimer / 0.18) : 1.0;
+        drawSingularityEnergyBall(ctx, orb.x, orb.y, orb.baseRadius, scale, orb.spikes);
       });
 
       floatingTexts.forEach(ft => {
