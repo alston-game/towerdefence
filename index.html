@@ -171,9 +171,11 @@
     #auto-skills-btn.is-active { background:#1f9d55 !important; border-color:#50fa7b !important; color:#fff !important; box-shadow:0 0 8px rgba(80,250,123,.55); }
     #auto-skills-btn .auto-skill-spin {
       display:inline-flex; align-items:center; justify-content:center;
-      width:20px; height:20px; flex:0 0 20px; border:1.5px solid currentColor;
-      border-radius:50%; font-size:13px; line-height:1; transform-origin:50% 50%;
+      width:22px; height:22px; flex:0 0 22px; box-sizing:border-box;
+      border:1.5px solid currentColor; border-radius:50%;
+      line-height:0; transform-origin:50% 50%; overflow:hidden;
     }
+    #auto-skills-btn .auto-skill-spin svg { display:block; width:19px; height:19px; flex:none; }
     #auto-skills-btn.is-active .auto-skill-spin { animation:autoSkillSpin 1.15s linear infinite; }
     @keyframes autoSkillSpin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
 
@@ -694,7 +696,7 @@
             <span>⚡ 主動技能 (隨時皆可釋放與升級)</span>
             <div style="display:flex; align-items:center; gap:6px;">
               <button id="auto-skills-btn" onclick="toggleAutoSkills()" title="自動施放已解鎖且冷卻完成的主動技能" aria-pressed="false" style="display:inline-flex; align-items:center; gap:4px; background:#555; border:1px solid #777; color:#fff; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:bold; cursor:pointer;">
-                <span class="auto-skill-spin" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.8 7A6.2 6.2 0 0 1 4.2 6L2.8 8"/><path d="M2.8 4.8V8h3.2"/><path d="M4.2 13A6.2 6.2 0 0 1 15.8 14l1.4-2"/><path d="M17.2 15.2V12H14"/></svg></span><span>Auto</span>
+                <span class="auto-skill-spin" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.3A6.7 6.7 0 0 1 16.5 9.3"/><path d="M13.6 7.4L16.5 9.3L18 6.4"/><path d="M16.5 10.7A6.7 6.7 0 0 1 3.5 10.7"/><path d="M6.4 12.6L3.5 10.7L2 13.6"/></svg></span><span>Auto</span>
               </button>
               <button id="reset-skills-cracked-btn" onclick="resetCrackedSection('skills')" title="重置主動技能等級" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:22px; height:22px; align-items:center; justify-content:center; cursor:pointer; font-size:13px;">↺</button>
             </div>
@@ -2265,6 +2267,7 @@
       { id: 'priest', name: '★ 牧師', group: '1星' }, { id: 'monk', name: '★ 祭司', group: '1星' }, { id: 'warlock', name: '★ 巫師', group: '1星' },
       { id: 'general', name: '★★ 將軍', group: '2星' }, { id: 'mage', name: '★★ 法師', group: '2星' }, { id: 'archmage', name: '★★ 大魔導師', group: '2星' },
       { id: 'sage', name: '★★★ 賢者', group: '3星' }, { id: 'thunder_lord', name: '★★★ 雷霆領主', group: '3星' }, { id: 'soul_linker', name: '★★★ 魂鏈使者', group: '3星' },
+      { id: 'time_wizard', name: '★★★★ 時空術士', group: '4星' },
       { id: 'boss', name: 'BOSS 強敵', group: 'Boss' }, { id: 'abyss_boss', name: '🌌 深淵 BOSS', group: 'AbyssBoss' }
     ];
 
@@ -2399,6 +2402,35 @@
           blackHoleAmbience.masterGain.gain.setTargetAtTime(Math.min(0.14, 0.07 + activeCount * 0.015) * vol, audioCtx.currentTime, 0.05);
         }
       } catch(e) {}
+    }
+
+    function playTimeWarpTick(elapsed = 0) {
+      const vol = isSoundCategoryAllowed('enemy') ? getMasterVolume() : 0;
+      if (vol <= 0) return;
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const tickOsc = audioCtx.createOscillator();
+        const tickGain = audioCtx.createGain();
+        tickOsc.type = 'square';
+        tickOsc.frequency.setValueAtTime(1150 + Math.min(1, elapsed) * 260, now);
+        tickGain.gain.setValueAtTime(0.0001, now);
+        tickGain.gain.linearRampToValueAtTime(0.035 * vol, now + 0.004);
+        tickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+        tickOsc.connect(tickGain); tickGain.connect(audioCtx.destination);
+        tickOsc.start(now); tickOsc.stop(now + 0.06);
+
+        const bassOsc = audioCtx.createOscillator();
+        const bassGain = audioCtx.createGain();
+        bassOsc.type = 'sine';
+        bassOsc.frequency.setValueAtTime(58 - Math.min(1, elapsed) * 8, now);
+        bassGain.gain.setValueAtTime(0.0001, now);
+        bassGain.gain.linearRampToValueAtTime(0.055 * vol, now + 0.012);
+        bassGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        bassOsc.connect(bassGain); bassGain.connect(audioCtx.destination);
+        bassOsc.start(now); bassOsc.stop(now + 0.19);
+      } catch (e) {}
     }
 
     let bgmTimer = null, bgmStep = 0;
@@ -2953,7 +2985,7 @@
       overdriveState = 'active';
       overdriveTimer = 10.0 + getAbyssMatrixBonus('overdriveDur');
       playSound('overdrive');
-      showToast('⚡ 啟動超能過載！場上所有已晉升防禦塔暫時獲得特殊效果！', 'towerSkill');
+      showToast('⚡ 啟動超能過載！場上所有晉升防禦塔等級暫時 +3！', 'towerSkill');
       towers.forEach(tower => tower.thunderSuppressed = false);
       updateUI();
       if (selectedTower) openTowerOverlay();
@@ -3127,16 +3159,16 @@
         html: `
           <p style="margin-bottom:8px;">超能過載會解除場上所有已晉升防禦塔的癱瘓，並啟用各塔的專屬強化效果。過載期間各塔另有以下專屬效果：</p>
           <ul style="padding-left:18px; margin-bottom:10px;">
-            <li><b>精準箭塔：</b>發射箭雨攻擊，造成半徑 50px 的範圍傷害。</li>
-            <li><b>重型砲塔：</b>發射燃燒砲彈，造成傷害並灼燒敵人 5 秒，同時還會留下一片持續 5 秒的火焰。</li>
-            <li><b>寒冰法塔：</b>攻擊速度提升為 4 倍，並隨機攻擊射程內敵人。</li>
-            <li><b>點金之塔：</b>產金速度提升為 10 倍，並且每有一座晉升的塔，擊殺敵人獲得的金幣+15%（獨立計算）。</li>
-            <li><b>特斯拉電塔：</b>每次攻擊還會額外發射兩發雷電。</li>
-            <li><b>震盪重錘：</b>重錘命中後震裂地面，使裂痕兩階段向外擴散；第一階段攻擊效果與重錘相同，第二階段範圍、傷害與擊退效果加倍。</li>
-            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合，並且每發射線變成 30px 的範圍傷害。</li>
-            <li><b>建築工人小屋：</b>每座建築工人小屋每 2 秒召喚一名建築工人攻擊、阻擋敵人，並使射程內的防禦塔免疫癱瘓。</li>
-            <li><b>超能樞紐：</b>滿能量進入超能狀態後，仍可持續攻擊，並且每座塔除了傷害加成，還可增加 20% 的攻速（可疊加）。</li>
-            <li><b>虛空奇點塔：</b>投擲黑洞，造成多段範圍傷害並減緩範圍內敵人移動速度。</li>
+            <li><b>精準箭塔：</b>改為箭雨攻擊，鎖定落點後造成半徑 50px 的範圍傷害；距離越遠，箭雨傷害越高。</li>
+            <li><b>重型砲塔：</b>改為發射燃燒砲彈，爆炸範圍半徑為 40px，專屬天賦每級再增加 5px。</li>
+            <li><b>寒冰法塔：</b>攻擊速度提升為 4 倍、冰晶飛行速度提升為 2 倍，並改為隨機選取射程內敵人。</li>
+            <li><b>點金之塔：</b>產金速度提升為 10 倍，保留原本專精與深淵矩陣產金加成。</li>
+            <li><b>特斯拉電塔：</b>每輪充能除主攻擊外，會在充能 34% 與 67% 時各追加一次完整連鎖雷電；每次連鎖目標數依專屬天賦等級提升。</li>
+            <li><b>震盪重錘：</b>重錘命中後會啟動兩階段地面裂痕，充能過程向外蔓延；第二階段範圍、傷害與擊退效果加倍。</li>
+            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合；主目標最高增傷 300%（專屬天賦每級再增加 40%），並同時攻擊最多 4 個以上命中點。</li>
+            <li><b>建築工人小屋：</b>每座工人小屋召喚一名支援工人，之後每 2 秒再召喚一名；工人會攻擊敵人、阻擋敵人，並讓範圍內防禦塔免疫癱瘓。</li>
+            <li><b>超能樞紐：</b>滿能量進入超能狀態後，過載期間仍可持續攻擊，延續射線攻擊與能量支援。</li>
+            <li><b>虛空奇點塔：</b>改為投擲固定落點的黑洞，造成多段範圍傷害並減緩範圍內敵人移動速度。</li>
           </ul>
           <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">各塔晉升門檻</div>
           <ul style="padding-left:18px;">
@@ -3151,7 +3183,7 @@
             <li>超能樞紐：累積傷害 100,000</li>
             <li>虛空奇點塔：累積傷害 350,000</li>
           </ul>
-          <p style="margin-top:8px;color:#aaa;font-size:11px;">門檻依各防禦塔的晉升設定；過載效果不會永久影響防禦塔。</p>`
+          <p style="margin-top:8px;color:#aaa;font-size:11px;">門檻依各防禦塔的晉升設定；過載等級加成不會永久提高塔的基礎等級。</p>`
       },
       voidShard: {
         title: '🔮 虛空原晶系統說明',
@@ -3458,12 +3490,13 @@
         priest: ['★ 牧師', '特色：移動速度稍慢、生命值稍高。\n技能【治癒】：每5秒治療範圍45px內盟友15%最大生命值。'],
         monk: ['★ 祭司', '特色：生命值稍高，移動速度稍慢。\n技能【祝福】：每7秒為範圍30~55px內敵人解除並免疫負面狀態(減速/麻痺/擊退)2.5秒。'],
         warlock: ['★ 巫師', '特色：生命值稍高、移動速度慢。\n技能【復生】：每6秒停下1秒施法復活死亡敵人(Boss除外)。'],
-        general: ['★★ 將軍', '特色：生命值很高、移動速度稍快。\n抗性：降低所有負面狀態效果 20%。\n技能【疾行軍令】：每6秒使範圍60px內敵人移速加快25%，持續3秒。'],
+        general: ['★★ 將軍', '特色：生命值很高、移動速度稍快。\n抗性：降低所有負面狀態效果 20%。\n技能【疾行軍令】：每6秒使範圍60px內敵人移速加快35%，持續3秒。'],
         mage: ['★★ 法師', '特色：生命值高、移動速度很慢。\n抗性：降低所有負面狀態效果 20%。\n技能【烈焰火球】：每8秒向最近的防禦塔發射火球，使範圍40px內防禦塔癱瘓4秒。'],
         archmage: ['★★ 大魔導師', '特色：生命值高、移動速度慢。\n抗性：降低所有負面狀態效果 20%。\n技能【星陣躍遷】：每9秒繪製五芒星陣法，使陣內友軍向前傳送150px。'],
         sage: ['★★★ 賢者', '特色：生命值很高、移動速度稍慢。\n抗性：降低所有負面狀態效果 40%、降低所受到的傷害 20%。\n技能【聖輝光盾】：每8秒召喚範圍65px、持續3秒金色光盾，使範圍內敵人免疫所有傷害與負面狀態。'],
         thunder_lord: ['★★★ 雷霆領主', '特色：生命值高、移動速度快。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【天罰雷擊】：每3秒降下兩道雷霆，使其癱瘓2秒並解除增益效果。'],
         soul_linker: ['★★★ 魂鏈使者', '特色：生命值極高、移動速度很慢。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【靈魂共鳴鏈】：每 5 秒向範圍 80px 內最多 10 名敵人發射靈魂光束，連接後該連通網絡內所有敵人平均分攤傷害與治療。'],
+        time_wizard: ['★★★★ 時空術士', '特色：生命值為 0 號坦克的 3.2 倍，移動速度慢（42px/1s）。\n抗性：降低所有負面狀態效果 50%、降低所受到的傷害 35%。\n技能【時流加速】：每 8 秒停止移動 1 秒，使範圍 70px 內其他敵人的時間流速加快 30%，持續 4 秒；加快移動、攻擊與技能冷卻／延遲時間。'],
         abyss_boss: ['🌌 深淵 BOSS', '特色：深淵降臨的終極霸主，擁有極高生命值與全負面抗性。\n技能【虛空旋渦】：每7.5秒開啟持續3秒的黑色旋渦，免疫所有傷害並將受到傷害的40%轉化為自身治療。\n技能【深淵衝擊波】：旋渦結束時釋放全場衝擊波，使全場防禦塔癱瘓4秒。\n技能【深淵狂暴】：生命值低於25%時觸發，移動速度提升30%。']
       };
       if (intros[type]) {
@@ -4062,7 +4095,7 @@
       if (!selectedTower || selectedTower.type !== 'inferno') return;
       selectedTower.infernoMode = selectedTower.infernoMode === 1 ? 2 : 1;
       selectedTower.targetLockId = null; selectedTower.lockTime = 0; selectedTower.infernoStage = 0;
-      showToast(`地獄之塔切換為：${selectedTower.infernoMode === 1 ? '🔥 單體漸增型態' : '💥 多體散射型態'}`, 'towerSkill');
+      showToast(`地獄之塔切換為：${selectedTower.infernoMode === 1 ? '🔥 單體漸增型態' : '💥 多體散射型態'}（超能過載時融合雙型態）`, 'towerSkill');
       syncActiveCheckpointIfNeeded();
       openTowerOverlay();
     }
@@ -4130,11 +4163,11 @@
         cannon: `爆炸範圍: ${40 + (curSpecLv - 1) * 5}px`,
         frost: `冰凍時間: ${(1.5 + (curSpecLv - 1) * 0.5).toFixed(1)}s`,
         tesla: `彈跳次數: ${curSpecLv} 次`,
-        knockback: `擊退距離: ${5 + (curSpecLv - 1)}px`,
+        knockback: `擊退距離: ${5 + (curSpecLv - 1)}px (範圍擊退)`,
         builder: `工人移速: +${(curSpecLv - 1) * 15}%`,
         gold: `產金週期: 💰${Math.round((15 + (curSpecLv - 1) * 10) * (1 + getAbyssMatrixBonus('goldTowerProd')))} / ${tInfo.cd.toFixed(1)}s`,
-        inferno: isTowerOverdriveActive(selectedTower) ? `最高增傷 ${300 + (curSpecLv - 1) * 40}%；同時發射 ${4 + (curSpecLv - 1)} 條射線` : (selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`),
-        overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)`,
+        inferno: isTowerOverdriveActive(selectedTower) ? `主目標最高增傷 ${300 + (curSpecLv - 1) * 40}%；同時最多 ${4 + (curSpecLv - 1)} 個命中點，範圍半徑 30px` : (selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`),
+        overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)；超能過載時攻速另 +20%/座`,
         singularity: `尖刺迸發次數: ${8 + (curSpecLv - 1)} 次`
       };
       document.getElementById('tu-spec-val').innerText = specDescs[selectedTower.type];
@@ -4210,7 +4243,7 @@
         atkSpeedStr = `${Math.floor(atk)}/1s`;
         moveSpeedPxStr = `${(speed * 60).toFixed(0)}px/1s`;
         resistances = '所有負面狀態效果降低 20%';
-        skills = '【疾行軍令】每 6 秒使範圍 60px 內的敵人移速加快 25%，持續 3 秒';
+        skills = '【疾行軍令】每 6 秒使範圍 60px 內的敵人移速加快 35%，持續 3 秒';
       } else if (type === 'mage') {
         hp = (baseHp * 3) * 2; // 0號坦克的2倍
         atk = baseAtk * 1.6;
@@ -4251,6 +4284,14 @@
         moveSpeedPxStr = `28.5px/1s`;
         resistances = '所有負面狀態效果降低 40%、降低受到傷害的 20%';
         skills = '【靈魂共鳴鏈】每 5 秒向範圍 80px 內最多 10 名敵人射出白色光輝射線；連接後同網絡敵人平均分攤傷害與治療，僅死亡時斷線';
+      } else if (type === 'time_wizard') {
+        hp = (baseHp * 3) * 3.2; // 0號坦克的 3.2 倍
+        atk = baseAtk * 1.8;
+        speed = 0.70; // 42px/1s
+        atkSpeedStr = `${Math.floor(atk)}/1s`;
+        moveSpeedPxStr = '42px/1s';
+        resistances = '所有負面狀態效果降低 50%、降低所受到的傷害 35%';
+        skills = '【時流加速】每 8 秒停止移動 1 秒，使範圍 70px 內其他敵人的時間流速加快 30%，持續 4 秒';
       } else if (type === 'boss') {
         hp = (w === 5) ? 5000 : (800 + w * 200 + Math.pow(w, 1.5) * 120);
         if (w >= 21 && w <= 30) hp *= (1 + (w - 20) * 0.08);
@@ -4342,12 +4383,13 @@
       let sageNum = currentWave >= 91 ? Math.min(2, Math.floor((currentWave - 91) / 5) + 1) : 0;
       let thunderLordNum = currentWave >= 101 ? Math.min(4, Math.floor((currentWave - 101) / 5) + 1) : 0;
       let soulLinkerNum = currentWave >= 106 ? Math.min(4, Math.floor((currentWave - 106) / 5) + 1) : 0;
+      let timeWizardNum = currentWave >= 111 ? Math.min(3, Math.floor((currentWave - 111) / 5) + 1) : 0;
 
-      let totalSpecial = priestNum + monkNum + warlockNum + generalNum + mageNum + archmageNum + sageNum + thunderLordNum + soulLinkerNum, specialIndicesMap = new Map();
+      let totalSpecial = priestNum + monkNum + warlockNum + generalNum + mageNum + archmageNum + sageNum + thunderLordNum + soulLinkerNum + timeWizardNum, specialIndicesMap = new Map();
       if (totalSpecial > 0) {
         let specialTypes = new Array(totalSpecial).fill(null);
-        let counts = { priest: priestNum, monk: monkNum, warlock: warlockNum, general: generalNum, mage: mageNum, archmage: archmageNum, sage: sageNum, thunder_lord: thunderLordNum, soul_linker: soulLinkerNum };
-        let sortedOrder = ['soul_linker', 'thunder_lord', 'sage', 'archmage', 'mage', 'general', 'warlock', 'monk', 'priest']
+        let counts = { priest: priestNum, monk: monkNum, warlock: warlockNum, general: generalNum, mage: mageNum, archmage: archmageNum, sage: sageNum, thunder_lord: thunderLordNum, soul_linker: soulLinkerNum, time_wizard: timeWizardNum };
+        let sortedOrder = ['time_wizard', 'soul_linker', 'thunder_lord', 'sage', 'archmage', 'mage', 'general', 'warlock', 'monk', 'priest']
           .filter(t => counts[t] > 0)
           .sort((a, b) => counts[a] - counts[b]);
           sortedOrder.forEach(type => {
@@ -4387,8 +4429,9 @@
           let stats = getEnemyStatsForWave(sType, currentWave);
           let reviveCap = Math.min(20, 10 + Math.floor(Math.max(0, currentWave - 51) / 5) * 2);
           let isThreeStarType = (sType === 'sage' || sType === 'thunder_lord' || sType === 'soul_linker');
+          let isFourStarType = (sType === 'time_wizard');
           let isTwoStarType = (sType === 'general' || sType === 'mage' || sType === 'archmage');
-          let goldMult = isThreeStarType ? 4.5 : (isTwoStarType ? 3.5 : (sType === 'priest' ? 2 : 2.5));
+          let goldMult = isFourStarType ? 5.5 : (isThreeStarType ? 4.5 : (isTwoStarType ? 3.5 : (sType === 'priest' ? 2 : 2.5)));
           waveSpawnQueue.push({
             type: sType, hp: stats.hp, atk: stats.atk, speed: parseFloat(stats.speed), gold: (15 + currentWave * 2) * goldMult,
             healTimer: 0, healRadius: 45, blessTimer: 0, blessRadius: Math.min(55, 30 + Math.floor((currentWave - 31) / 5) * 5),
@@ -4397,13 +4440,15 @@
             fireballTimer: 0,
             portalTimer: 0,
             lightShieldTimer: 0,
-            freezeEffectiveness: isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0),
-            paralyzeEffectiveness: isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0),
-            knockbackEffectiveness: isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0),
-            reversalEffectiveness: isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0),
-            isStar: (!isTwoStarType && !isThreeStarType),
+            freezeEffectiveness: isFourStarType ? 0.5 : (isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0)),
+            paralyzeEffectiveness: isFourStarType ? 0.5 : (isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0)),
+            knockbackEffectiveness: isFourStarType ? 0.5 : (isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0)),
+            reversalEffectiveness: isFourStarType ? 0.5 : (isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0)),
+            gravityEffectiveness: isFourStarType ? 0.5 : (isThreeStarType ? 0.6 : (isTwoStarType ? 0.8 : 1.0)),
+            isStar: (!isTwoStarType && !isThreeStarType && !isFourStarType),
             isTwoStar: isTwoStarType,
-            isThreeStar: isThreeStarType
+            isThreeStar: isThreeStarType,
+            isFourStar: isFourStarType
           });
           continue;
         }
@@ -4818,6 +4863,30 @@
     }
 
     function drawEnemyBaseVisual(cCtx, enemyType, cx, cy, size, isCharging = false) {
+      if (enemyType === 'time_wizard') {
+        cCtx.save();
+        cCtx.translate(cx, cy);
+        cCtx.shadowColor = '#ff9f43'; cCtx.shadowBlur = 10;
+        cCtx.fillStyle = '#5a3218'; cCtx.strokeStyle = '#ffb347'; cCtx.lineWidth = 2.5;
+        cCtx.beginPath(); cCtx.arc(0, 0, size, 0, Math.PI * 2); cCtx.fill(); cCtx.stroke();
+        cCtx.shadowBlur = 0;
+        cCtx.strokeStyle = '#ffe0a3'; cCtx.lineWidth = Math.max(1, size * 0.11);
+        cCtx.beginPath(); cCtx.arc(0, 0, size * 0.58, 0, Math.PI * 2); cCtx.stroke();
+        for (let k = 0; k < 12; k++) {
+          const a = k * Math.PI / 6 - Math.PI / 2;
+          cCtx.beginPath();
+          cCtx.moveTo(Math.cos(a) * size * 0.42, Math.sin(a) * size * 0.42);
+          cCtx.lineTo(Math.cos(a) * size * 0.53, Math.sin(a) * size * 0.53);
+          cCtx.stroke();
+        }
+        cCtx.strokeStyle = '#fff2cc'; cCtx.lineWidth = Math.max(1.5, size * 0.12);
+        cCtx.beginPath(); cCtx.moveTo(0, 0); cCtx.lineTo(0, -size * 0.38); cCtx.stroke();
+        cCtx.beginPath(); cCtx.moveTo(0, 0); cCtx.lineTo(size * 0.28, size * 0.12); cCtx.stroke();
+        cCtx.fillStyle = '#ffd166'; cCtx.font = `bold ${Math.max(7, size * 0.62)}px sans-serif`;
+        cCtx.fillText('★★★★', -size * 0.95, size + 9);
+        cCtx.restore();
+        return;
+      }
       if (enemyType === 'abyss_boss') {
         cCtx.save();
         cCtx.translate(cx, cy);
@@ -4901,7 +4970,13 @@
         drawEnemyBaseVisual(cCtx, enemyType, cx, cy + 3, 17);
         return;
       }
-      let size = enemyType === 'boss' ? 20 : ((enemyType === 'sage' || enemyType === 'thunder_lord' || enemyType === 'soul_linker') ? 16 : ((enemyType === 'general' || enemyType === 'mage' || enemyType === 'archmage') ? 15 : ((enemyType.startsWith('scout')) ? 7 : (enemyType.startsWith('heavy') ? 14 : ((enemyType === 'warlock' || enemyType === 'priest' || enemyType === 'monk') ? 13 : 10)))));
+      let size = enemyType === 'boss' ? 20 :
+        enemyType === 'time_wizard' ? 18 :
+        ['sage', 'thunder_lord', 'soul_linker'].includes(enemyType) ? 16 :
+        ['general', 'mage', 'archmage'].includes(enemyType) ? 15 :
+        enemyType.startsWith('scout') ? 7 :
+        enemyType.startsWith('heavy') ? 14 :
+        ['warlock', 'priest', 'monk'].includes(enemyType) ? 13 : 10;
       drawEnemyBaseVisual(cCtx, enemyType, cx, cy, size);
     }
 
@@ -5081,6 +5156,7 @@
       let markBonus = (enemy.marks && enemy.marks.length > 0) ? 0.25 : 0;
       let finalDmg = dmg * baseTechMultiplier * (1 + overchargeTotalBonus + markBonus);
       if (enemy.type === 'sage' || enemy.type === 'thunder_lord') finalDmg *= 0.8; // 降低所受傷害 20%
+      if (enemy.type === 'time_wizard') finalDmg *= 0.65; // 時空術士降低所受傷害 35%
       if (!isShared) {
         let group = getSoulConnectedGroup(enemy);
         if (group.length > 1) {
@@ -5311,8 +5387,9 @@
             blessTimer: eData.type === 'monk' ? 7.0 * (0.4 + Math.random() * 0.2) : 0, blessRadius: eData.blessRadius || 30, // 祭司冷卻 7s -> 首次 2.8~4.2s 釋放
             resurrectTimer: eData.type === 'warlock' ? 6.0 * (0.4 + Math.random() * 0.2) : 0, resurrectedCount: 0, maxResurrectCount: 25, // 巫師冷卻 6s -> 首次 2.4~3.6s 釋放，最多復活 25 名
             hasteSkillTimer: eData.type === 'general' ? 6.0 * (0.4 + Math.random() * 0.2) : 0, hasteRadius: eData.hasteRadius || 60, hasteBuffTimer: 0, // 將軍冷卻 6s -> 首次 2.4~3.6s 釋放
+            timeWizardTimer: 0, timeAccelTimer: 0, timeTrailSpawnTimer: 0, timeAccelTrails: [],
             cleanseTimer: 0, regenTimer: 0, chargeTimer: 0, isCharging: false, hasResurrected: false,
-            isStar: !!eData.isStar, isTwoStar: !!eData.isTwoStar, isThreeStar: !!eData.isThreeStar, isEnraged: false,
+            isStar: !!eData.isStar, isTwoStar: !!eData.isTwoStar, isThreeStar: !!eData.isThreeStar, isFourStar: !!eData.isFourStar, isEnraged: false,
             isAbyssBoss: !!eData.isAbyssBoss, abyssCycleTimer: 0, abyssAbsorbTimer: 0, abyssPauseTimer: 0,
             marks: []
           };
@@ -5409,12 +5486,16 @@
           enemies.splice(i, 1);
           continue;
         }
+        // 時流加速持續時間以真實時間計算；敵人自身的計時、移動與攻擊則使用加速後時間。
+        const timeFlowActive = (e.timeAccelTimer || 0) > 0;
+        const enemyDt = dt * (timeFlowActive ? 1.3 : 1.0);
+        if (timeFlowActive) e.timeAccelTimer = Math.max(0, e.timeAccelTimer - dt);
         // ==========================================
         // ⚡ 超能重型砲塔：敵人燃燒持續傷害
         // ==========================================
         if (e.burnTimer > 0) {
-          e.burnTimer = Math.max(0, e.burnTimer - dt);
-          e.burnTickTimer -= dt;
+          e.burnTimer = Math.max(0, e.burnTimer - enemyDt);
+          e.burnTickTimer -= enemyDt;
           // 使用while避免遊戲加速時漏掉傷害次數
           while (e.burnTickTimer <= 0 && e.burnTicksRemaining > 0) {
             takeDamage(e, e.burnDamage, e.burnSourceTower);
@@ -5431,7 +5512,7 @@
         if (e.dead) continue;
         // 封印敵人技能：停止技能冷卻累積
         if (e.skillSealTimer > 0) {
-          e.skillSealTimer = Math.max(0, e.skillSealTimer - dt);
+          e.skillSealTimer = Math.max(0, e.skillSealTimer - enemyDt);
         }
         let skillCdRate = e.skillSealTimer > 0 ? 0
           : (e.freezeTimer > 0 ? Math.max(0, 1.0 - (e.freezeEffectiveness ?? 1.0)) : 1.0);
@@ -5439,7 +5520,7 @@
         // 處理大魔導師空間傳送三階段狀態（0.5s漸快升空 -> 0.5s潛行 -> 0.5s漸慢降落）
         if (e.teleportState) {
           let ts = e.teleportState;
-          ts.timer += dt;
+          ts.timer += enemyDt;
           if (ts.phase === 'ascend') {
             let p = Math.min(1, ts.timer / 0.5);
             let easeIn = p * p; // 漸快向上飛行
@@ -5486,7 +5567,7 @@
         if (e.marks && e.marks.length > 0) {
           for (let mIdx = e.marks.length - 1; mIdx >= 0; mIdx--) {
             let mk = e.marks[mIdx];
-            mk.timer -= dt;
+            mk.timer -= enemyDt;
             if (mk.timer <= 0) {
               triggerMarkExplosion(e.x, e.y);
               e.marks.splice(mIdx, 1);
@@ -5494,9 +5575,9 @@
           }
         }
 
-        processKnockback(e, dt);
-        if (e.immuneTimer > 0) e.immuneTimer = Math.max(0, e.immuneTimer - dt);
-        if (e.stunTimer > 0) e.stunTimer -= dt;
+        processKnockback(e, enemyDt);
+        if (e.immuneTimer > 0) e.immuneTimer = Math.max(0, e.immuneTimer - enemyDt);
+        if (e.stunTimer > 0) e.stunTimer -= enemyDt;
 
         // 狂暴判定（一般 Boss 為 20%，深淵 Boss 為 25%）：
         let isAnyBoss = (e.type === 'boss' || e.type === 'abyss_boss');
@@ -5513,8 +5594,8 @@
         let speedMult = 1.0;
         
         if (e.reversalTimer > 0) {
-          e.reversalTimer -= dt;
-          let revStep = e.speed * 60 * dt;
+          e.reversalTimer -= enemyDt;
+          let revStep = e.speed * 60 * enemyDt;
           let prevSegStart = path[e.pathIndex];
           if (prevSegStart) {
             let dx = prevSegStart.x - e.x, dy = prevSegStart.y - e.y, dist = Math.hypot(dx, dy);
@@ -5533,18 +5614,18 @@
         if (e.stunTimer > 0) {
           speedMult = 0;
         } else if (e.freezeTimer > 0) {
-          e.freezeTimer -= dt;
+          e.freezeTimer -= enemyDt;
           speedMult = (isBossType(e.type) || e.type === 'general' || e.type === 'mage' || e.type === 'archmage' || e.type === 'sage') ? (1.0 - e.freezeEffectiveness) : (e.type.startsWith('scout') ? 0.2 : 0.0);
           isBlizzardActive = true;
         }
-        if (e.stopTimer > 0) { e.stopTimer -= dt; speedMult = 0; }
+        if (e.stopTimer > 0) { e.stopTimer -= enemyDt; speedMult = 0; }
         if (e.isAbyssBoss) {
           if (e.abyssPauseTimer > 0) {
-            e.abyssPauseTimer -= dt;
+            e.abyssPauseTimer -= enemyDt;
             speedMult = 0;
           }
           if (e.abyssAbsorbTimer > 0) {
-            e.abyssAbsorbTimer -= dt;
+            e.abyssAbsorbTimer -= enemyDt;
             if (e.abyssAbsorbTimer <= 0) {
               e.abyssPauseTimer = 0.5;
               speedMult = 0;
@@ -5557,7 +5638,7 @@
               showToast(`🌌 深淵 BOSS 釋放全場衝擊波！全場防禦塔癱瘓 ${finalStunDur.toFixed(1)} 秒！`, 'enemy');
             }
           } else if (e.stunTimer <= 0) {
-            e.abyssCycleTimer = (e.abyssCycleTimer || 0) + dt * skillCdRate;
+            e.abyssCycleTimer = (e.abyssCycleTimer || 0) + enemyDt * skillCdRate;
             if (e.abyssCycleTimer >= 7.5) {
               e.abyssCycleTimer = 0;
               e.abyssAbsorbTimer = 3.0;
@@ -5569,10 +5650,10 @@
           // ★★★ 雷霆領主技能【天罰雷擊】
           if (e.type === 'thunder_lord') {
             if (e.stunTimer <= 0) {
-              e.thunderTimer = (e.thunderTimer || 0) + dt * skillCdRate;
+              e.thunderTimer = (e.thunderTimer || 0) + enemyDt * skillCdRate;
             }
             if (e.thunderChargeTimer > 0) {
-              e.thunderChargeTimer -= dt;
+              e.thunderChargeTimer -= enemyDt;
               if (e.thunderChargeTimer <= 0) {
                 e.thunderChargeTimer = 0;
                 let rangeMult = 1 + getAbyssMatrixBonus('range');
@@ -5624,8 +5705,26 @@
           }
 
         if (skillCdRate > 0) {
+          // ★★★★ 時空術士【時流加速】：自身停下施法，僅加速周圍其他敵人。
+          if (e.type === 'time_wizard' && e.stunTimer <= 0) {
+            e.timeWizardTimer = (e.timeWizardTimer || 0) + enemyDt * skillCdRate;
+            if (e.timeWizardTimer >= 8.0) {
+              e.timeWizardTimer = 0;
+              e.stopTimer = Math.max(e.stopTimer || 0, 1.0);
+              const radius = 70;
+              enemies.forEach(other => {
+                if (!other.dead && other !== e && Math.hypot(other.x - e.x, other.y - e.y) <= radius) {
+                  other.timeAccelTimer = Math.max(other.timeAccelTimer || 0, 4.0);
+                  other.timeTrailSpawnTimer = 0;
+                }
+              });
+              activeVisualEffects.push({ type: 'timeWarpZone', x: e.x, y: e.y, r: radius, life: 1.3, maxLife: 1.3, tickTimer: 0 });
+              addFloatingText(e.x, e.y - 22, '時流加速!', '#ffb347', 14);
+            }
+          }
+
           if (e.type === 'soldier1' && e.stunTimer <= 0) {
-            e.cleanseTimer = (e.cleanseTimer || 0) + dt * skillCdRate;
+            e.cleanseTimer = (e.cleanseTimer || 0) + enemyDt * skillCdRate;
             if (e.cleanseTimer >= 4.0) {
               e.cleanseTimer = 0; clearNegativeStatuses(e); e.immuneTimer = 1.0;
               addFloatingText(e.x, e.y - 15, '淨化!', '#ffd700');
@@ -5636,7 +5735,7 @@
           }
 
           if (e.type === 'soldier2' && e.stunTimer <= 0) {
-            e.cleanseTimer = (e.cleanseTimer || 0) + dt * skillCdRate;
+            e.cleanseTimer = (e.cleanseTimer || 0) + enemyDt * skillCdRate;
             if (e.cleanseTimer >= 4.0) {
               e.cleanseTimer = 0; clearNegativeStatuses(e); e.immuneTimer = 1.0;
               e.isCharging = true; e.chargeTimer = 1.0;
@@ -5647,9 +5746,9 @@
             }
           }
 
-          // ★★ 將軍技能：每 6 秒使範圍 60px 內的敵人移速加快 25%，持續 3 秒
+          // ★★ 將軍技能：每 6 秒使範圍 60px 內的敵人移速加快 35%，持續 3 秒
           if (e.type === 'general' && e.stunTimer <= 0) {
-            e.hasteSkillTimer = (e.hasteSkillTimer || 0) + dt * skillCdRate;
+            e.hasteSkillTimer = (e.hasteSkillTimer || 0) + enemyDt * skillCdRate;
             if (e.hasteSkillTimer >= 6.0) {
               e.hasteSkillTimer = 0;
               enemies.forEach(other => {
@@ -5666,7 +5765,7 @@
 
           // ★★ 法師技能：每 8 秒停下 1 秒向最近的防禦塔發射火球
           if (e.type === 'mage' && e.stunTimer <= 0) {
-            e.fireballTimer = (e.fireballTimer || 0) + dt * skillCdRate;
+            e.fireballTimer = (e.fireballTimer || 0) + enemyDt * skillCdRate;
             if (e.fireballTimer >= 8.0) {
               e.fireballTimer = 0;
               e.stopTimer = 1.0;
@@ -5679,7 +5778,8 @@
                   endX: nearestTower.x, endY: nearestTower.y,
                   arcHeight: Math.max(75, dist * 0.38),
                   progress: 0,
-                  duration: flightDuration
+                  duration: flightDuration,
+                  caster: e
                 });
               }
             }
@@ -5687,7 +5787,7 @@
 
           // ★★ 大魔導師技能：每 10 秒停下 1 秒順時針繪製 50px 五芒星陣法
           if (e.type === 'archmage' && e.stunTimer <= 0 && !e.isDrawingPortal) {
-            e.portalTimer = (e.portalTimer || 0) + dt * skillCdRate;
+            e.portalTimer = (e.portalTimer || 0) + enemyDt * skillCdRate;
             if (e.portalTimer >= 9.0) {
               e.portalTimer = 0;
               e.stopTimer = 1.0;
@@ -5699,12 +5799,12 @@
             }
           }
 
-          // ★★★ 賢者技能（冷卻受 skillCdRate 影響，光盾持續 3.0s 維持原 dt）
+          // ★★★ 賢者技能（冷卻受 skillCdRate 影響，光盾持續 3.0s 維持原 enemyDt）
           if (e.type === 'sage') {
             if (e.lightShieldActiveTimer > 0) {
-              e.lightShieldActiveTimer = Math.max(0, e.lightShieldActiveTimer - dt);
+              e.lightShieldActiveTimer = Math.max(0, e.lightShieldActiveTimer - enemyDt);
             } else if (e.stunTimer <= 0) {
-              e.lightShieldTimer = (e.lightShieldTimer || 0) + dt * skillCdRate;
+              e.lightShieldTimer = (e.lightShieldTimer || 0) + enemyDt * skillCdRate;
               if (e.lightShieldTimer >= 8.0) {
                 e.lightShieldTimer = 0;
                 e.lightShieldActiveTimer = 3.0;
@@ -5716,7 +5816,7 @@
 
           // ★★★ 魂鏈使者技能【靈魂共鳴鏈】
           if (e.type === 'soul_linker' && e.stunTimer <= 0) {
-            e.soulLinkTimer = (e.soulLinkTimer || 0) + dt * skillCdRate;
+            e.soulLinkTimer = (e.soulLinkTimer || 0) + enemyDt * skillCdRate;
             if (e.soulLinkTimer >= 5.0) {
               e.soulLinkTimer = 0;
               if (!e.soulLinks) e.soulLinks = [];
@@ -5743,7 +5843,7 @@
 
           // 1號/2號坦克自癒
           if ((e.type === 'heavy1' || e.type === 'heavy2') && e.stunTimer <= 0) {
-            e.regenTimer = (e.regenTimer || 0) + dt * skillCdRate;
+            e.regenTimer = (e.regenTimer || 0) + enemyDt * skillCdRate;
             if (e.regenTimer >= 1.0) {
               e.regenTimer = 0;
               let selfHealAmount = e.maxHp * 0.05;
@@ -5754,7 +5854,7 @@
 
           // 祭司祝福
           if (e.type === 'monk' && e.stunTimer <= 0) {
-            e.blessTimer += dt * skillCdRate;
+            e.blessTimer += enemyDt * skillCdRate;
             if (e.blessTimer >= 7.0) {
               e.blessTimer = 0;
               enemies.forEach(other => {
@@ -5771,7 +5871,7 @@
 
           // 巫師復生
           if (e.type === 'warlock' && e.stunTimer <= 0) {
-            e.resurrectTimer += dt * skillCdRate;
+            e.resurrectTimer += enemyDt * skillCdRate;
             if (e.resurrectTimer >= 6.0) {
               e.resurrectTimer = 0;
               if (e.resurrectedCount < e.maxResurrectCount && deadEnemyGraveyard.length > 0) {
@@ -5781,10 +5881,15 @@
                 enemies.push({
                   id: Date.now() + Math.random(), type: deadData.type, x: e.x, y: e.y,
                   hp: resStats.hp, maxHp: resStats.hp, atk: resStats.atk || 10, speed: parseFloat(resStats.speed), baseSpeed: parseFloat(resStats.speed), gold: deadData.gold,
-                  freezeEffectiveness: deadData.type.startsWith('scout') ? 0.8 : 1.0,
+                  freezeEffectiveness: deadData.type === 'time_wizard' ? 0.5 : (deadData.type.startsWith('scout') ? 0.8 : 1.0),
+                  paralyzeEffectiveness: deadData.type === 'time_wizard' ? 0.5 : 1.0,
+                  knockbackEffectiveness: deadData.type === 'time_wizard' ? 0.5 : 1.0,
+                  reversalEffectiveness: deadData.type === 'time_wizard' ? 0.5 : 1.0,
+                  gravityEffectiveness: deadData.type === 'time_wizard' ? 0.5 : 1.0,
                   paralyzeImmunity: deadData.type.startsWith('heavy'),
                   pathIndex: e.pathIndex, freezeTimer: currentBlizzardTimer, stunTimer: 0, immuneTimer: 0, dead: false,
-                  cleanseTimer: 0, regenTimer: 0, isEnraged: false, marks: []
+                  cleanseTimer: 0, regenTimer: 0, timeWizardTimer: 0, timeAccelTimer: 0, timeTrailSpawnTimer: 0, timeAccelTrails: [],
+                  isFourStar: deadData.type === 'time_wizard', isEnraged: false, marks: []
                 });
                 e.resurrectedCount++;
                 if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
@@ -5798,7 +5903,7 @@
 
           // 牧師治癒
           if (e.type === 'priest' && e.stunTimer <= 0) {
-          e.healTimer += dt * skillCdRate;
+          e.healTimer += enemyDt * skillCdRate;
           if (e.healTimer >= 5.0) {
             e.healTimer = 0;
             enemies.forEach(other => {
@@ -5816,7 +5921,7 @@
           // 一般 BOSS 技能
           if (e.type === 'boss' && !e.isAbyssBoss && e.stunTimer <= 0) {
             if (currentWave >= 10) {
-              e.shockTimer += dt * skillCdRate;
+              e.shockTimer += enemyDt * skillCdRate;
               let shockCdSec = currentWave >= 70 ? 8 : (currentWave >= 55 ? 9 : 10);
               let shockDisTimer = currentWave >= 70 ? 5.0 : (currentWave >= 55 ? 4.0 : 3.0);
               if (e.shockTimer >= shockCdSec) {
@@ -5829,7 +5934,7 @@
               }
             }
             if (currentWave >= 15) {
-              e.beamTimer += dt * skillCdRate;
+              e.beamTimer += enemyDt * skillCdRate;
               if (e.beamTimer >= 8) {
                 e.beamTimer = 0;
                 let goldTowers = towers.filter(t => t.type === 'gold').sort((a,b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
@@ -5845,22 +5950,41 @@
             }
           }
         }
-        // ⚠️ 原本寫在 if (e.freezeTimer <= 0) 裡面的「技能已啟動後的持續計時器」，必須移到外面用原始 dt 倒數，確保持續時間不受影響：
+        // ⚠️ 原本寫在 if (e.freezeTimer <= 0) 裡面的「技能已啟動後的持續計時器」，必須移到外面用原始 enemyDt 倒數，確保持續時間不受影響：
         if (e.isCharging) {
-          e.chargeTimer -= dt;
+          e.chargeTimer -= enemyDt;
           if (e.chargeTimer <= 0) e.isCharging = false;
           else speedMult *= 3.0;
         }
         if (e.hasteBuffTimer > 0) {
-          e.hasteBuffTimer -= dt;
-          speedMult *= 1.25;
+          e.hasteBuffTimer -= enemyDt;
+          speedMult *= 1.35;
+        }
+
+        // 時流加速軌跡：由敵人身上生成，先向外延伸，再固定端點向內收縮消失。
+        if (timeFlowActive && gameSettings.vfxMode !== 3) {
+          e.timeTrailSpawnTimer = (e.timeTrailSpawnTimer || 0) + enemyDt;
+          while (e.timeTrailSpawnTimer >= 0.075) {
+            e.timeTrailSpawnTimer -= 0.075;
+            const angle = Math.random() * Math.PI * 2;
+            const length = 5 + Math.random() * 10;
+            if (!e.timeAccelTrails) e.timeAccelTrails = [];
+            e.timeAccelTrails.push({ dx: Math.cos(angle), dy: Math.sin(angle), length, timer: 0 });
+            if (e.timeAccelTrails.length > 10) e.timeAccelTrails.shift();
+          }
+        }
+        if (e.timeAccelTrails && e.timeAccelTrails.length) {
+          for (let ti = e.timeAccelTrails.length - 1; ti >= 0; ti--) {
+            e.timeAccelTrails[ti].timer += enemyDt;
+            if (e.timeAccelTrails[ti].timer >= 0.24) e.timeAccelTrails.splice(ti, 1);
+          }
         }
         
         let blocked = false;
         for (let j = barriers.length - 1; j >= 0; j--) {
           let b = barriers[j];
           if (Math.hypot(b.x - e.x, b.y - e.y) < 25) {
-            blocked = true; b.attackTimer += dt;
+            blocked = true; b.attackTimer += enemyDt;
             if (b.attackTimer >= 1.0) {
               b.attackTimer = 0; b.hp -= e.atk; takeDamage(e, 200);
               if (b.hp <= 0) barriers.splice(j, 1);
@@ -5879,7 +6003,7 @@
           const blackHoleSlowBase = blackHoleLayers <= 0 ? 0 : (blackHoleLayers === 1 ? 30 : blackHoleLayers === 2 ? 39 : blackHoleLayers === 3 ? 45 : 48);
           const gravityEffectiveness = e.gravityEffectiveness !== undefined ? e.gravityEffectiveness : 1.0;
           const blackHoleSlow = blackHoleSlowBase * gravityEffectiveness;
-          let step = Math.max(0, e.speed - blackHoleSlow / 60) * speedMult * 60 * dt;
+          let step = Math.max(0, e.speed - blackHoleSlow / 60) * speedMult * 60 * enemyDt;
           if (dist <= step) { e.x = target.x; e.y = target.y; e.pathIndex++; }
           else { e.x += (dx / dist) * step; e.y += (dy / dist) * step; }
         } else {
@@ -5939,7 +6063,7 @@
           continue;
         }
         let dx = sp.target.x - sp.x, dy = sp.target.y - sp.y, dist = Math.hypot(dx, dy);
-        let step = sp.speed * dt;
+        let step = sp.speed * dt * (sp.linker.timeAccelTimer > 0 ? 1.3 : 1.0);
         if (dist <= step) {
           if (!sp.linker.soulLinks) sp.linker.soulLinks = [];
           if (!sp.linker.soulLinks.includes(sp.target)) sp.linker.soulLinks.push(sp.target);
@@ -6034,7 +6158,20 @@
       }
       for (let i = activeVisualEffects.length - 1; i >= 0; i--) {
         let ve = activeVisualEffects[i];
-        if (waveInProgress || (ve.type !== 'warDrum' && ve.type !== 'overchargeBurst')) {
+        if (ve.type === 'timeWarpZone') {
+          if (waveInProgress) {
+            const elapsed = Math.max(0, ve.maxLife - ve.life);
+            if (elapsed < 1.3) {
+              ve.tickTimer = (ve.tickTimer || 0) + dt;
+              const tickInterval = 0.25 - 0.125 * Math.min(1, elapsed);
+              while (ve.tickTimer >= tickInterval) {
+                ve.tickTimer -= tickInterval;
+                playTimeWarpTick(elapsed);
+              }
+            }
+            ve.life -= dt;
+          }
+        } else if (waveInProgress || (ve.type !== 'warDrum' && ve.type !== 'overchargeBurst')) {
           ve.life -= dt;
         }
         if (ve.life <= 0) activeVisualEffects.splice(i, 1);
@@ -6061,7 +6198,7 @@
         if (overdriveState === 'active') {
           activeOverchargers.forEach(hub => {
             const hubRange = TOWER_TYPES.overcharge.range * (1 + (hub.rngLv - 1) * 0.05) * globalRangeMult;
-            if (Math.hypot(t.x - hub.x, t.y - hub.y) <= hubRange) speedBonus += 0.20;
+            if (Math.hypot(t.x - hub.x, t.y - hub.y) <= hubRange) speedBonus += 0.10;
           });
         }
         t.overchargeSpeedBonus = speedBonus;
@@ -6749,7 +6886,7 @@
 
       for (let i = mageFireballs.length - 1; i >= 0; i--) {
         let fb = mageFireballs[i];
-        fb.progress += dt / fb.duration;
+        fb.progress += dt * (fb.caster && fb.caster.timeAccelTimer > 0 ? 1.3 : 1.0) / fb.duration;
         if (fb.progress >= 1.0) {
           // 命中目標位置：範圍 40px 內所有防禦塔（建築工人小屋除外）癱瘓 4 秒
           towers.forEach(t => {
@@ -6769,6 +6906,7 @@
       // 更新虛空奇點塔拋物線能量球與附著能量球
       for (let i = singularityProjectiles.length - 1; i >= 0; i--) {
         let sp = singularityProjectiles[i];
+        if (sp.isOverdriveBlackHole && !waveInProgress) continue; // 波次結束時連飛行進度也一併凍結
         sp.progress += dt / sp.duration;
         let clampedProg = Math.min(1, sp.progress);
 
@@ -6870,6 +7008,7 @@
       for (let i = singularityOrbs.length - 1; i >= 0; i--) {
         let orb = singularityOrbs[i];
         if (orb.isOverdriveBlackHole) {
+          if (!waveInProgress) continue; // 波次結束時保留黑洞畫面，但暫停傷害、消散與計時
           if (orb.fading) {
             orb.fadeTimer -= dt;
             if (orb.fadeTimer <= 0) {
@@ -7015,7 +7154,7 @@
       let curMaxEnemyHp = enemies.reduce((m, en) => (!en.dead ? Math.max(m, en.maxHp) : m), 1);
       for (let i = archmagePortals.length - 1; i >= 0; i--) {
         let p = archmagePortals[i];
-        p.timer += dt;
+        p.timer += dt * (p.phase === 'drawing' && p.caster && p.caster.timeAccelTimer > 0 ? 1.3 : 1.0);
         if (p.phase === 'drawing') {
           // 若在繪製陣法時施法者死亡，陣法立即消失
           if (!p.caster || p.caster.dead || p.caster.hp <= 0) {
@@ -8170,7 +8309,14 @@
         if (e.teleportState && e.teleportAlpha <= 0.01) return; // 潛行階段全透明不繪製
         ctx.save();
         if (e.teleportState) ctx.globalAlpha = e.teleportAlpha;
-        let size = e.isAbyssBoss ? 26 : (e.type === 'boss' ? 20 : ((e.type === 'sage' || e.type === 'thunder_lord' || e.type === 'soul_linker') ? 16 : ((e.type === 'general' || e.type === 'mage' || e.type === 'archmage') ? 15 : ((e.type.startsWith('scout')) ? 7 : (e.type.startsWith('heavy') ? 14 : ((e.type === 'priest' || e.type === 'warlock' || e.type === 'monk') ? 13 : 10))))));
+        let size = e.isAbyssBoss ? 26 :
+          e.type === 'boss' ? 20 :
+          e.type === 'time_wizard' ? 18 :
+          ['sage', 'thunder_lord', 'soul_linker'].includes(e.type) ? 16 :
+          ['general', 'mage', 'archmage'].includes(e.type) ? 15 :
+          e.type.startsWith('scout') ? 7 :
+          e.type.startsWith('heavy') ? 14 :
+          ['priest', 'warlock', 'monk'].includes(e.type) ? 13 : 10;
 
         if (e.type === 'boss' && e.isEnraged && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 2)) {
           let tNow = performance.now() * 0.006;
@@ -8188,6 +8334,31 @@
         }
 
         drawEnemyBaseVisual(ctx, e.type, e.x, e.y, size, e.isCharging);
+
+        if (e.timeAccelTrails && e.timeAccelTrails.length && gameSettings.vfxMode !== 3) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          e.timeAccelTrails.forEach(trail => {
+            const grow = 0.08, total = 0.24;
+            let sx, sy, ex, ey;
+            if (trail.timer < grow) {
+              const extendRatio = Math.min(1, trail.timer / grow);
+              sx = e.x; sy = e.y;
+              ex = e.x + trail.dx * trail.length * extendRatio;
+              ey = e.y + trail.dy * trail.length * extendRatio;
+            } else {
+              const retractRatio = Math.min(1, (trail.timer - grow) / (total - grow));
+              ex = e.x + trail.dx * trail.length;
+              ey = e.y + trail.dy * trail.length;
+              sx = e.x + trail.dx * trail.length * retractRatio;
+              sy = e.y + trail.dy * trail.length * retractRatio;
+            }
+            ctx.strokeStyle = `rgba(255, 166, 66, ${0.85 * (1 - trail.timer / total)})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+          });
+          ctx.restore();
+        }
 
         
         // ==========================================
@@ -8303,7 +8474,7 @@
         }
 
         let hpBarMode = gameSettings.enemyHpBarMode || 0;
-        let isEliteOrBoss = !!(e.isStar || e.isTwoStar || e.isThreeStar || isBossType(e.type));
+        let isEliteOrBoss = !!(e.isStar || e.isTwoStar || e.isThreeStar || e.isFourStar || isBossType(e.type));
         let showHpBar = (hpBarMode === 0) ||
                         (hpBarMode === 1 && isEliteOrBoss) ||
                         (hpBarMode === 2 && isBossType(e.type));
@@ -8407,6 +8578,47 @@
       if (gameSettings.vfxMode !== 3) {
         activeVisualEffects.forEach(ve => {
           let alpha = ve.life / ve.maxLife;
+          if (ve.type === 'timeWarpZone' && gameSettings.vfxMode !== 3) {
+            const elapsed = Math.max(0, ve.maxLife - ve.life);
+            const fadeT = Math.max(0, Math.min(1, (elapsed - 1.0) / 0.3));
+            const fade = 1 - fadeT * fadeT * (3 - 2 * fadeT);
+            const ringAlpha = 0.30 * fade;
+            ctx.save();
+            ctx.translate(ve.x, ve.y);
+            ctx.fillStyle = `rgba(255, 165, 70, ${ringAlpha})`;
+            ctx.strokeStyle = `rgba(255, 176, 64, ${0.98 * fade})`;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(0, 0, ve.r || 70, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            const clockR = 18;
+            ctx.fillStyle = `rgba(48, 27, 12, ${0.72 * fade})`;
+            ctx.strokeStyle = `rgba(255, 190, 95, ${fade})`;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(0, 0, clockR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.lineWidth = 1.2;
+            for (let mark = 0; mark < 12; mark++) {
+              const a = mark * Math.PI / 6 - Math.PI / 2;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * 13.2, Math.sin(a) * 13.2);
+              ctx.lineTo(Math.cos(a) * 16.2, Math.sin(a) * 16.2);
+              ctx.stroke();
+            }
+            const spinRevolutions = elapsed <= 1.0
+              ? 4 * elapsed + 2 * elapsed * elapsed
+              : 6 + 8 * (elapsed - 1.0);
+            const minuteAngle = -Math.PI / 2 + spinRevolutions * Math.PI * 2;
+            const hourAngle = -Math.PI / 2 + (spinRevolutions / 12) * Math.PI * 2;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = `rgba(255, 224, 166, ${fade})`;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(hourAngle) * 7.5, Math.sin(hourAngle) * 7.5); ctx.stroke();
+            ctx.strokeStyle = `rgba(255, 166, 55, ${fade})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(minuteAngle) * 13, Math.sin(minuteAngle) * 13); ctx.stroke();
+            ctx.fillStyle = `rgba(255, 220, 160, ${fade})`;
+            ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
           if (ve.type === 'workerHammer' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
             const progress = 1 - alpha;
             const hx = ve.x1 + (ve.x2 - ve.x1) * progress;
