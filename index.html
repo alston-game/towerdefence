@@ -130,6 +130,14 @@
     .boss-hp-line-20 { position: absolute; top: 0; bottom: 0; left: 20%; width: 2px; background: #ffffff; z-index: 5; pointer-events: none; box-shadow: 0 0 4px #fff; }
     #boss-hp-text { font-size: 12px; margin: 2px 0 4px; font-family: monospace; }
     #boss-traits { font-size: 11px; color: var(--cyan); line-height: 1.3; }
+    #boss-hp-container { transition: padding 0.28s ease; }
+    .boss-detail-part { max-height: 100px; opacity: 1; overflow: hidden; transition: max-height 0.28s ease, opacity 0.22s ease, margin 0.28s ease; }
+    #boss-hp-container.is-collapsed { padding-top: 5px; padding-bottom: 5px; }
+    #boss-hp-container.is-collapsed .boss-detail-part { max-height: 0; opacity: 0; margin: 0; pointer-events: none; }
+    #boss-details-toggle { position: absolute; top: 5px; right: 6px; width: 24px; height: 20px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer; pointer-events: auto; z-index: 3; }
+    #boss-details-toggle svg { display: block; transition: transform 0.28s ease; }
+    #boss-hp-container.is-collapsed #boss-details-toggle svg { transform: rotate(180deg); }
+
 
     #toast-container {
       position: fixed;
@@ -587,13 +595,20 @@
       <canvas id="gameCanvas" width="1000" height="600"></canvas>
       
       <div id="boss-hp-container">
-        <div id="boss-hp-title">⚠️ 強敵 BOSS 登場 ⚠️</div>
+        <button id="boss-details-toggle" type="button" onclick="toggleBossHpDetails()" aria-label="收起 BOSS 詳細資訊" aria-expanded="true">
+          <svg viewBox="0 0 24 16" width="18" height="12" aria-hidden="true"><path d="M3 3 L12 13 L21 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div id="boss-title-details" class="boss-detail-part">
+          <div id="boss-hp-title">⚠️ 強敵 BOSS 登場 ⚠️</div>
+        </div>
         <div id="boss-hp-bar-bg">
           <div id="boss-hp-bar-fill"></div>
           <div class="boss-hp-line-20" id="boss-hp-line-20" style="display:none;"></div>
         </div>
-        <div id="boss-hp-text">0 / 0</div>
-        <div id="boss-traits"><span id="boss-traits-text"></span><br><span id="boss-skills-desc"></span></div>
+        <div id="boss-details" class="boss-detail-part">
+          <div id="boss-hp-text">0 / 0</div>
+          <div id="boss-traits"><span id="boss-traits-text"></span><br><span id="boss-skills-desc"></span></div>
+        </div>
       </div>
 
       <div id="toast-container"></div>
@@ -696,7 +711,7 @@
             <span>⚡ 主動技能 (隨時皆可釋放與升級)</span>
             <div style="display:flex; align-items:center; gap:6px;">
               <button id="auto-skills-btn" onclick="toggleAutoSkills()" title="自動施放已解鎖且冷卻完成的主動技能" aria-pressed="false" style="display:inline-flex; align-items:center; gap:4px; background:#555; border:1px solid #777; color:#fff; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:bold; cursor:pointer;">
-                <span class="auto-skill-spin" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.3A6.7 6.7 0 0 1 16.5 9.3"/><path d="M13.6 7.4L16.5 9.3L18 6.4"/><path d="M16.5 10.7A6.7 6.7 0 0 1 3.5 10.7"/><path d="M6.4 12.6L3.5 10.7L2 13.6"/></svg></span><span>Auto</span>
+                <span class="auto-skill-spin" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.0 7.7A6.8 6.8 0 0 1 15.2 4.8"/><path d="M12.3 4.5L15.2 4.8L14.6 1.9"/><path d="M16.0 12.3A6.8 6.8 0 0 1 4.8 15.2"/><path d="M7.7 15.5L4.8 15.2L5.4 18.1"/></svg></span><span>Auto</span>
               </button>
               <button id="reset-skills-cracked-btn" onclick="resetCrackedSection('skills')" title="重置主動技能等級" style="display:none; background:var(--card-bg); border:1px solid var(--danger); color:var(--danger); border-radius:50%; width:22px; height:22px; align-items:center; justify-content:center; cursor:pointer; font-size:13px;">↺</button>
             </div>
@@ -3159,16 +3174,16 @@
         html: `
           <p style="margin-bottom:8px;">超能過載會解除場上所有已晉升防禦塔的癱瘓，並啟用各塔的專屬強化效果。過載期間各塔另有以下專屬效果：</p>
           <ul style="padding-left:18px; margin-bottom:10px;">
-            <li><b>精準箭塔：</b>改為箭雨攻擊，鎖定落點後造成半徑 50px 的範圍傷害；距離越遠，箭雨傷害越高。</li>
-            <li><b>重型砲塔：</b>改為發射燃燒砲彈，爆炸範圍半徑為 40px，專屬天賦每級再增加 5px。</li>
-            <li><b>寒冰法塔：</b>攻擊速度提升為 4 倍、冰晶飛行速度提升為 2 倍，並改為隨機選取射程內敵人。</li>
-            <li><b>點金之塔：</b>產金速度提升為 10 倍，保留原本專精與深淵矩陣產金加成。</li>
-            <li><b>特斯拉電塔：</b>每輪充能除主攻擊外，會在充能 34% 與 67% 時各追加一次完整連鎖雷電；每次連鎖目標數依專屬天賦等級提升。</li>
-            <li><b>震盪重錘：</b>重錘命中後會啟動兩階段地面裂痕，充能過程向外蔓延；第二階段範圍、傷害與擊退效果加倍。</li>
-            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合；主目標最高增傷 300%（專屬天賦每級再增加 40%），並同時攻擊最多 4 個以上命中點。</li>
-            <li><b>建築工人小屋：</b>每座工人小屋召喚一名支援工人，之後每 2 秒再召喚一名；工人會攻擊敵人、阻擋敵人，並讓範圍內防禦塔免疫癱瘓。</li>
-            <li><b>超能樞紐：</b>滿能量進入超能狀態後，過載期間仍可持續攻擊，延續射線攻擊與能量支援。</li>
-            <li><b>虛空奇點塔：</b>改為投擲固定落點的黑洞，造成多段範圍傷害並減緩範圍內敵人移動速度。</li>
+            <li><b>精準箭塔：</b>發射箭雨攻擊，造成半徑 50px 的範圍傷害。</li>
+            <li><b>重型砲塔：</b>發射燃燒砲彈，造成傷害並灼燒敵人 5 秒，同時還會留下一片持續 5 秒的火焰。</li>
+            <li><b>寒冰法塔：</b>攻擊速度提升為 4 倍，並隨機攻擊射程內敵人。</li>
+            <li><b>點金之塔：</b>產金速度提升為 10 倍，並且每有一座晉升的塔，擊殺敵人獲得的金幣+15%（獨立計算）。</li>
+            <li><b>特斯拉電塔：</b>每次攻擊還會額外發射兩發雷電。</li>
+            <li><b>震盪重錘：</b>重錘命中後震裂地面，使裂痕兩階段向外擴散；第一階段攻擊效果與重錘相同，第二階段範圍、傷害與擊退效果加倍。</li>
+            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合，並且每發射線變成 30px 的範圍傷害。</li>
+            <li><b>建築工人小屋：</b>每座建築工人小屋每 2 秒召喚一名建築工人攻擊、阻擋敵人，並使射程內的防禦塔免疫癱瘓。</li>
+            <li><b>超能樞紐：</b>滿能量進入超能狀態後，仍可持續攻擊，並且每座塔除了傷害加成，還可增加 20% 的攻速（可疊加）。</li>
+            <li><b>虛空奇點塔：</b>投擲黑洞，造成多段範圍傷害並減緩範圍內敵人移動速度。</li>
           </ul>
           <div style="color:var(--yellow); font-weight:bold; margin-bottom:4px;">各塔晉升門檻</div>
           <ul style="padding-left:18px;">
@@ -3183,7 +3198,7 @@
             <li>超能樞紐：累積傷害 100,000</li>
             <li>虛空奇點塔：累積傷害 350,000</li>
           </ul>
-          <p style="margin-top:8px;color:#aaa;font-size:11px;">門檻依各防禦塔的晉升設定；過載等級加成不會永久提高塔的基礎等級。</p>`
+          <p style="margin-top:8px;color:#aaa;font-size:11px;">門檻依各防禦塔的晉升設定；過載效果不會永久影響防禦塔。</p>`
       },
       voidShard: {
         title: '🔮 虛空原晶系統說明',
@@ -3837,6 +3852,15 @@
       return domCache;
     }
 
+    function toggleBossHpDetails() {
+      const container = document.getElementById('boss-hp-container');
+      const button = document.getElementById('boss-details-toggle');
+      if (!container || !button) return;
+      const collapsed = container.classList.toggle('is-collapsed');
+      button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      button.setAttribute('aria-label', collapsed ? '展開 BOSS 詳細資訊' : '收起 BOSS 詳細資訊');
+    }
+
     function updateUI() {
       const ui = getDomCache();
       maxHp = 100 + talents.maxHpBonus.lv * 25;
@@ -4163,11 +4187,11 @@
         cannon: `爆炸範圍: ${40 + (curSpecLv - 1) * 5}px`,
         frost: `冰凍時間: ${(1.5 + (curSpecLv - 1) * 0.5).toFixed(1)}s`,
         tesla: `彈跳次數: ${curSpecLv} 次`,
-        knockback: `擊退距離: ${5 + (curSpecLv - 1)}px (範圍擊退)`,
+        knockback: `擊退距離: ${5 + (curSpecLv - 1)}px`,
         builder: `工人移速: +${(curSpecLv - 1) * 15}%`,
         gold: `產金週期: 💰${Math.round((15 + (curSpecLv - 1) * 10) * (1 + getAbyssMatrixBonus('goldTowerProd')))} / ${tInfo.cd.toFixed(1)}s`,
-        inferno: isTowerOverdriveActive(selectedTower) ? `主目標最高增傷 ${300 + (curSpecLv - 1) * 40}%；同時最多 ${4 + (curSpecLv - 1)} 個命中點，範圍半徑 30px` : (selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`),
-        overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)；超能過載時攻速另 +20%/座`,
+        inferno: isTowerOverdriveActive(selectedTower) ? `最高增傷 ${300 + (curSpecLv - 1) * 40}%；同時發射 ${4 + (curSpecLv - 1)} 條射線` : (selectedTower.infernoMode === 1 ? `型態一: 最高增傷 ${300 + (curSpecLv - 1) * 40}%` : `型態二: 同時發射 ${4 + (curSpecLv - 1)} 條射線`),
+        overcharge: `攻擊力提升 +${30 + (curSpecLv - 1) * 5}% (可多塔疊加)`,
         singularity: `尖刺迸發次數: ${8 + (curSpecLv - 1)} 次`
       };
       document.getElementById('tu-spec-val').innerText = specDescs[selectedTower.type];
@@ -4882,8 +4906,6 @@
         cCtx.strokeStyle = '#fff2cc'; cCtx.lineWidth = Math.max(1.5, size * 0.12);
         cCtx.beginPath(); cCtx.moveTo(0, 0); cCtx.lineTo(0, -size * 0.38); cCtx.stroke();
         cCtx.beginPath(); cCtx.moveTo(0, 0); cCtx.lineTo(size * 0.28, size * 0.12); cCtx.stroke();
-        cCtx.fillStyle = '#ffd166'; cCtx.font = `bold ${Math.max(7, size * 0.62)}px sans-serif`;
-        cCtx.fillText('★★★★', -size * 0.95, size + 9);
         cCtx.restore();
         return;
       }
@@ -8590,7 +8612,7 @@
             ctx.lineWidth = 2.2;
             ctx.beginPath(); ctx.arc(0, 0, ve.r || 70, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-            const clockR = 18;
+            const clockR = (ve.r || 70) * 0.60;
             ctx.fillStyle = `rgba(48, 27, 12, ${0.72 * fade})`;
             ctx.strokeStyle = `rgba(255, 190, 95, ${fade})`;
             ctx.lineWidth = 2.2;
@@ -8599,8 +8621,8 @@
             for (let mark = 0; mark < 12; mark++) {
               const a = mark * Math.PI / 6 - Math.PI / 2;
               ctx.beginPath();
-              ctx.moveTo(Math.cos(a) * 13.2, Math.sin(a) * 13.2);
-              ctx.lineTo(Math.cos(a) * 16.2, Math.sin(a) * 16.2);
+              ctx.moveTo(Math.cos(a) * clockR * 0.76, Math.sin(a) * clockR * 0.76);
+              ctx.lineTo(Math.cos(a) * clockR * 0.90, Math.sin(a) * clockR * 0.90);
               ctx.stroke();
             }
             const spinRevolutions = elapsed <= 1.0
@@ -8611,10 +8633,10 @@
             ctx.lineCap = 'round';
             ctx.strokeStyle = `rgba(255, 224, 166, ${fade})`;
             ctx.lineWidth = 2.2;
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(hourAngle) * 7.5, Math.sin(hourAngle) * 7.5); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(hourAngle) * clockR * 0.42, Math.sin(hourAngle) * clockR * 0.42); ctx.stroke();
             ctx.strokeStyle = `rgba(255, 166, 55, ${fade})`;
             ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(minuteAngle) * 13, Math.sin(minuteAngle) * 13); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(minuteAngle) * clockR * 0.72, Math.sin(minuteAngle) * clockR * 0.72); ctx.stroke();
             ctx.fillStyle = `rgba(255, 220, 160, ${fade})`;
             ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
