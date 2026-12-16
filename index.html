@@ -132,8 +132,14 @@
     #boss-traits { font-size: 11px; color: var(--cyan); line-height: 1.3; }
     #boss-hp-container { transition: padding 0.28s ease; }
     .boss-detail-part { max-height: 100px; opacity: 1; overflow: hidden; transition: max-height 0.28s ease, opacity 0.22s ease, margin 0.28s ease; }
+    #boss-title-details { max-height: 28px; opacity: 1; }
+    #boss-hp-bar-bg { position: relative; }
+    #boss-hp-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 6; margin: 0; color: #fff; font-size: 11px; font-weight: bold; text-shadow: 0 1px 3px #000, 0 0 3px #000; pointer-events: none; opacity: 0; transform: translateY(7px); transition: transform 0.28s ease, opacity 0.22s ease; }
+    #boss-hp-text-details { font-size: 12px; margin: 2px 0 4px; font-family: monospace; transition: opacity 0.22s ease; }
+    #boss-hp-container.is-collapsed #boss-hp-text { opacity: 1; transform: translateY(0); }
     #boss-hp-container.is-collapsed { padding-top: 5px; padding-bottom: 5px; }
-    #boss-hp-container.is-collapsed .boss-detail-part { max-height: 0; opacity: 0; margin: 0; pointer-events: none; }
+    #boss-hp-container.is-collapsed #boss-details { max-height: 0; opacity: 0; margin: 0; pointer-events: none; }
+    #boss-hp-container.is-collapsed #boss-title-details { max-height: 28px; opacity: 1; }
     #boss-details-toggle { position: absolute; top: 5px; right: 6px; width: 24px; height: 20px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer; pointer-events: auto; z-index: 3; }
     #boss-details-toggle svg { display: block; transition: transform 0.28s ease; }
     #boss-hp-container.is-collapsed #boss-details-toggle svg { transform: rotate(180deg); }
@@ -604,9 +610,10 @@
         <div id="boss-hp-bar-bg">
           <div id="boss-hp-bar-fill"></div>
           <div class="boss-hp-line-20" id="boss-hp-line-20" style="display:none;"></div>
+          <div id="boss-hp-text">0 / 0</div>
         </div>
         <div id="boss-details" class="boss-detail-part">
-          <div id="boss-hp-text">0 / 0</div>
+          <div id="boss-hp-text-details">0 / 0</div>
           <div id="boss-traits"><span id="boss-traits-text"></span><br><span id="boss-skills-desc"></span></div>
         </div>
       </div>
@@ -1724,13 +1731,13 @@
       { id: 'L2_6', q: -1, r: 0, name: '升級塔金幣 -5%', cost: 2, type: 'upgCostReduce', val: 0.05 },
 
       // 第三層（自正上方順時針 1~12 號）
-      { id: 'L3_1',  q: 0, r: -2,  name: '擊殺金幣 +15%', cost: 4, type: 'killGold', val: 0.15 },
+      { id: 'L3_1',  q: 0, r: -2,  name: '擊殺金幣 +15%', cost: 3, type: 'killGold', val: 0.15 },
       { id: 'L3_2',  q: 1, r: -2,  name: '鑽石獲取 +5%', cost: 5, type: 'crystalGain', val: 0.05 },
       { id: 'L3_3',  q: 2, r: -2,  name: '癱瘓時間 -10%', cost: 4, type: 'stunReduce', val: 0.10 },
       { id: 'L3_4',  q: 2, r: -1,  name: '防禦塔攻速 +5%', cost: 5, type: 'atkSpd', val: 0.05 },
       { id: 'L3_5',  q: 2, r: 0,   name: '主動技能時間 +10%', cost: 4, type: 'skillDur', val: 0.10 },
       { id: 'L3_6',  q: 1, r: 1,   name: '主動技能冷卻 -5%', cost: 5, type: 'skillCd', val: 0.05 },
-      { id: 'L3_7',  q: 0, r: 2,   name: '防禦塔基礎攻擊 +15%', cost: 4, type: 'baseAtk', val: 0.15 },
+      { id: 'L3_7',  q: 0, r: 2,   name: '防禦塔基礎攻擊 +15%', cost: 3, type: 'baseAtk', val: 0.15 },
       { id: 'L3_8',  q: -1, r: 2,  name: '全局科技解放等級 +10', cost: 10, type: 'techCapBonus', val: 10 },
       { id: 'L3_9',  q: -2, r: 2,  name: '超能過載時間 +1.5秒', cost: 4, type: 'overdriveDur', val: 1.5 },
       { id: 'L3_10', q: -2, r: 1,  name: '星核微粒獲取 +20%', cost: 5, type: 'particleGain', val: 0.20 },
@@ -1738,7 +1745,7 @@
       { id: 'L3_12', q: -1, r: -1, name: '防禦塔射程 +5%', cost: 5, type: 'range', val: 0.05 },
 
       // 第四層（自正上方順時針 1~18 號）
-      { id: 'L4_1',  q: 0, r: -3,  name: '擊殺金幣 +20%', cost: 5, type: 'killGold', val: 0.20 },
+      { id: 'L4_1',  q: 0, r: -3,  name: '擊殺金幣 +20%', cost: 4, type: 'killGold', val: 0.20 },
       { id: 'L4_2',  q: 1, r: -3,  name: '全局科技解放等級 +10', cost: 10, type: 'techCapBonus', val: 10 },
       { id: 'L4_3',  q: 2, r: -3,  name: '點金之塔產金量 +100%', cost: 6, type: 'goldTowerProd', val: 1.00 },
       { id: 'L4_4',  q: 3, r: -3,  name: '防禦塔癱瘓時間 -15%', cost: 5, type: 'stunReduce', val: 0.15 },
@@ -1747,7 +1754,7 @@
       { id: 'L4_7',  q: 3, r: 0,   name: '主動技能時間 +15%', cost: 5, type: 'skillDur', val: 0.15 },
       { id: 'L4_8',  q: 2, r: 1,   name: '防禦塔射程 +10%', cost: 6, type: 'range', val: 0.10 },
       { id: 'L4_9',  q: 1, r: 2,   name: '超能過載花費 -5', cost: 6, type: 'overdriveCostReduce', val: 5 },
-      { id: 'L4_10', q: 0, r: 3,   name: '防禦塔基礎攻擊 +20%', cost: 5, type: 'baseAtk', val: 0.20 },
+      { id: 'L4_10', q: 0, r: 3,   name: '防禦塔基礎攻擊 +20%', cost: 4, type: 'baseAtk', val: 0.20 },
       { id: 'L4_11', q: -1, r: 3,  name: '鑽石獲取 +10%', cost: 6, type: 'crystalGain', val: 0.10 },
       { id: 'L4_12', q: -2, r: 3,  name: '防禦塔上限 +1', cost: 10, type: 'maxTowers', val: 1 },
       { id: 'L4_13', q: -3, r: 3,  name: '超能過載時間 +2秒', cost: 5, type: 'overdriveDur', val: 2.0 },
@@ -1802,15 +1809,20 @@
       arrow.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
     }
 
-    let hexPanX = 0, hexPanY = 0;
+    let hexPanX = 0, hexPanY = 0, hexZoom = 1;
+    function applyHexTransform() {
+      const el = document.getElementById('abyss-hex-canvas');
+      if (el) el.style.transform = `translate(${hexPanX}px, ${hexPanY}px) scale(${hexZoom})`;
+    }
     function openAbyssMatrixModal() {
       pauseGameIfRunning();
       hexPanX = 0;
       hexPanY = 0;
+      hexZoom = 1;
       const canvasEl = document.getElementById('abyss-hex-canvas');
       if (canvasEl) {
         canvasEl.style.transition = 'none';
-        canvasEl.style.transform = 'translate(0px, 0px)';
+        canvasEl.style.transform = 'translate(0px, 0px) scale(1)';
       }
       document.getElementById('abyss-matrix-modal').style.display = 'flex';
       renderAbyssMatrix();
@@ -2182,11 +2194,11 @@
       });
     }
 
-    // 地獄之塔：射線命中點周圍 30px 的範圍傷害。
+    // 地獄之塔：射線命中點周圍 20px 的範圍傷害。
     function applyInfernoAreaDamage(impactX, impactY, damage, sourceTower) {
       enemies.forEach(enemy => {
         if (!enemy.dead && !enemy.teleportState &&
-            Math.hypot(enemy.x - impactX, enemy.y - impactY) <= 30) {
+            Math.hypot(enemy.x - impactX, enemy.y - impactY) <= 20) {
           takeDamage(enemy, damage, sourceTower);
         }
       });
@@ -2282,7 +2294,7 @@
       { id: 'priest', name: '★ 牧師', group: '1星' }, { id: 'monk', name: '★ 祭司', group: '1星' }, { id: 'warlock', name: '★ 巫師', group: '1星' },
       { id: 'general', name: '★★ 將軍', group: '2星' }, { id: 'mage', name: '★★ 法師', group: '2星' }, { id: 'archmage', name: '★★ 大魔導師', group: '2星' },
       { id: 'sage', name: '★★★ 賢者', group: '3星' }, { id: 'thunder_lord', name: '★★★ 雷霆領主', group: '3星' }, { id: 'soul_linker', name: '★★★ 魂鏈使者', group: '3星' },
-      { id: 'time_wizard', name: '★★★★ 時空術士', group: '4星' },
+      { id: 'time_wizard', name: '★★★★ 時間術士', group: '4星' },
       { id: 'boss', name: 'BOSS 強敵', group: 'Boss' }, { id: 'abyss_boss', name: '🌌 深淵 BOSS', group: 'AbyssBoss' }
     ];
 
@@ -3180,7 +3192,7 @@
             <li><b>點金之塔：</b>產金速度提升為 10 倍，並且每有一座晉升的塔，擊殺敵人獲得的金幣+15%（獨立計算）。</li>
             <li><b>特斯拉電塔：</b>每次攻擊還會額外發射兩發雷電。</li>
             <li><b>震盪重錘：</b>重錘命中後震裂地面，使裂痕兩階段向外擴散；第一階段攻擊效果與重錘相同，第二階段範圍、傷害與擊退效果加倍。</li>
-            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合，並且每發射線變成 30px 的範圍傷害。</li>
+            <li><b>地獄之塔：</b>單體漸增與多體散射兩種型態融合，並且每發射線變成 20px 的範圍傷害。</li>
             <li><b>建築工人小屋：</b>每座建築工人小屋每 2 秒召喚一名建築工人攻擊、阻擋敵人，並使射程內的防禦塔免疫癱瘓。</li>
             <li><b>超能樞紐：</b>滿能量進入超能狀態後，仍可持續攻擊，並且每座塔除了傷害加成，還可增加 20% 的攻速（可疊加）。</li>
             <li><b>虛空奇點塔：</b>投擲黑洞，造成多段範圍傷害並減緩範圍內敵人移動速度。</li>
@@ -3511,7 +3523,7 @@
         sage: ['★★★ 賢者', '特色：生命值很高、移動速度稍慢。\n抗性：降低所有負面狀態效果 40%、降低所受到的傷害 20%。\n技能【聖輝光盾】：每8秒召喚範圍65px、持續3秒金色光盾，使範圍內敵人免疫所有傷害與負面狀態。'],
         thunder_lord: ['★★★ 雷霆領主', '特色：生命值高、移動速度快。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【天罰雷擊】：每3秒降下兩道雷霆，使其癱瘓2秒並解除增益效果。'],
         soul_linker: ['★★★ 魂鏈使者', '特色：生命值極高、移動速度很慢。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【靈魂共鳴鏈】：每 5 秒向範圍 80px 內最多 10 名敵人發射靈魂光束，連接後該連通網絡內所有敵人平均分攤傷害與治療。'],
-        time_wizard: ['★★★★ 時空術士', '特色：生命值為 0 號坦克的 3.2 倍，移動速度慢（42px/1s）。\n抗性：降低所有負面狀態效果 50%、降低所受到的傷害 35%。\n技能【時流加速】：每 8 秒停止移動 1 秒，使範圍 70px 內其他敵人的時間流速加快 30%，持續 4 秒；加快移動、攻擊與技能冷卻／延遲時間。'],
+        time_wizard: ['★★★★ 時間術士', '特色：生命值為 0 號坦克的 3.2 倍，移動速度 39px/秒。\n抗性：降低所有負面狀態效果 50%、降低所受到的傷害 35%。\n技能【時間加速】：每 8 秒使範圍 70px 內其他敵人的時間流速加快 30%，持續 4 秒；加快移動、攻擊與技能冷卻／延遲時間。'],
         abyss_boss: ['🌌 深淵 BOSS', '特色：深淵降臨的終極霸主，擁有極高生命值與全負面抗性。\n技能【虛空旋渦】：每7.5秒開啟持續3秒的黑色旋渦，免疫所有傷害並將受到傷害的40%轉化為自身治療。\n技能【深淵衝擊波】：旋渦結束時釋放全場衝擊波，使全場防禦塔癱瘓4秒。\n技能【深淵狂暴】：生命值低於25%時觸發，移動速度提升30%。']
       };
       if (intros[type]) {
@@ -4119,7 +4131,7 @@
       if (!selectedTower || selectedTower.type !== 'inferno') return;
       selectedTower.infernoMode = selectedTower.infernoMode === 1 ? 2 : 1;
       selectedTower.targetLockId = null; selectedTower.lockTime = 0; selectedTower.infernoStage = 0;
-      showToast(`地獄之塔切換為：${selectedTower.infernoMode === 1 ? '🔥 單體漸增型態' : '💥 多體散射型態'}（超能過載時融合雙型態）`, 'towerSkill');
+      showToast(`地獄之塔切換為：${selectedTower.infernoMode === 1 ? '🔥 單體漸增型態' : '💥 多體散射型態'}`, 'towerSkill');
       syncActiveCheckpointIfNeeded();
       openTowerOverlay();
     }
@@ -4311,11 +4323,11 @@
       } else if (type === 'time_wizard') {
         hp = (baseHp * 3) * 3.2; // 0號坦克的 3.2 倍
         atk = baseAtk * 1.8;
-        speed = 0.70; // 42px/1s
+        speed = 0.65; // 39px/秒
         atkSpeedStr = `${Math.floor(atk)}/1s`;
-        moveSpeedPxStr = '42px/1s';
+        moveSpeedPxStr = '39px/秒';
         resistances = '所有負面狀態效果降低 50%、降低所受到的傷害 35%';
-        skills = '【時流加速】每 8 秒停止移動 1 秒，使範圍 70px 內其他敵人的時間流速加快 30%，持續 4 秒';
+        skills = '【時間加速】每 8 秒使範圍 70px 內其他敵人的時間流速加快 30%，持續 4 秒';
       } else if (type === 'boss') {
         hp = (w === 5) ? 5000 : (800 + w * 200 + Math.pow(w, 1.5) * 120);
         if (w >= 21 && w <= 30) hp *= (1 + (w - 20) * 0.08);
@@ -5178,7 +5190,7 @@
       let markBonus = (enemy.marks && enemy.marks.length > 0) ? 0.25 : 0;
       let finalDmg = dmg * baseTechMultiplier * (1 + overchargeTotalBonus + markBonus);
       if (enemy.type === 'sage' || enemy.type === 'thunder_lord') finalDmg *= 0.8; // 降低所受傷害 20%
-      if (enemy.type === 'time_wizard') finalDmg *= 0.65; // 時空術士降低所受傷害 35%
+      if (enemy.type === 'time_wizard') finalDmg *= 0.65; // 時間術士降低所受傷害 35%
       if (!isShared) {
         let group = getSoulConnectedGroup(enemy);
         if (group.length > 1) {
@@ -5508,7 +5520,7 @@
           enemies.splice(i, 1);
           continue;
         }
-        // 時流加速持續時間以真實時間計算；敵人自身的計時、移動與攻擊則使用加速後時間。
+        // 時間加速持續時間以真實時間計算；敵人自身的計時、移動與攻擊則使用加速後時間。
         const timeFlowActive = (e.timeAccelTimer || 0) > 0;
         const enemyDt = dt * (timeFlowActive ? 1.3 : 1.0);
         if (timeFlowActive) e.timeAccelTimer = Math.max(0, e.timeAccelTimer - dt);
@@ -5727,7 +5739,7 @@
           }
 
         if (skillCdRate > 0) {
-          // ★★★★ 時空術士【時流加速】：自身停下施法，僅加速周圍其他敵人。
+          // ★★★★ 時間術士【時間加速】：自身停下施法，僅加速周圍其他敵人。
           if (e.type === 'time_wizard' && e.stunTimer <= 0) {
             e.timeWizardTimer = (e.timeWizardTimer || 0) + enemyDt * skillCdRate;
             if (e.timeWizardTimer >= 8.0) {
@@ -5741,7 +5753,7 @@
                 }
               });
               activeVisualEffects.push({ type: 'timeWarpZone', x: e.x, y: e.y, r: radius, life: 1.3, maxLife: 1.3, tickTimer: 0 });
-              addFloatingText(e.x, e.y - 22, '時流加速!', '#ffb347', 14);
+              addFloatingText(e.x, e.y - 22, '時間加速!', '#ffb347', 14);
             }
           }
 
@@ -5983,7 +5995,7 @@
           speedMult *= 1.35;
         }
 
-        // 時流加速軌跡：由敵人身上生成，先向外延伸，再固定端點向內收縮消失。
+        // 時間加速軌跡：由敵人身上生成，先向外延伸，再固定端點向內收縮消失。
         if (timeFlowActive && gameSettings.vfxMode !== 3) {
           e.timeTrailSpawnTimer = (e.timeTrailSpawnTimer || 0) + enemyDt;
           while (e.timeTrailSpawnTimer >= 0.075) {
@@ -6117,7 +6129,9 @@
           line20.style.left = '20%';
         }
         document.getElementById('boss-hp-bar-fill').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
-        document.getElementById('boss-hp-text').innerText = `${Math.floor(boss.hp)} / ${Math.floor(boss.maxHp)}`;
+        const bossHpLabel = `${Math.floor(boss.hp)} / ${Math.floor(boss.maxHp)}`;
+        document.getElementById('boss-hp-text').innerText = bossHpLabel;
+        document.getElementById('boss-hp-text-details').innerText = bossHpLabel;
 
         let freezeReduce = Math.min(0.70, Math.floor((currentWave - 5) / 5) * 0.05);
         let paralyzeReduce = currentWave >= 15 ? Math.min(0.70, 0.05 + Math.floor((currentWave - 15) / 5) * 0.05) : 0;
@@ -6533,7 +6547,7 @@
                 const baseDmg = TOWER_TYPES.inferno.damage * (1 + (effectiveDmgLv - 1) * 0.1);
                 applyInfernoAreaDamage(lockTarget.x, lockTarget.y, baseDmg * currentDmgMult, t);
                 beamTargets.filter(target => target !== lockTarget).forEach(target => {
-                  applyInfernoAreaDamage(target.x, target.y, baseDmg, t);
+                  applyInfernoAreaDamage(target.x, target.y, baseDmg * currentDmgMult, t);
                 });
               }
               if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
@@ -6541,7 +6555,7 @@
                   type: 'infernoContinuousBeam', x1: t.x, y1: t.y,
                   x2: target.x, y2: target.y,
                   stage: target === lockTarget ? t.infernoStage : 0,
-                  targetEnemy: target, impactRadius: 30,
+                  targetEnemy: target, impactRadius: 20,
                   life: 0.05, maxLife: 0.05, isPromoted: t.isPromoted
                 }));
               }
@@ -6712,6 +6726,8 @@
             activeVisualEffects.splice(i, 1);
           }
         } else if (ve.type === 'teslaChainProcess') {
+          ve.arcs.forEach(arc => { arc.life = Math.max(0, arc.life - dt); });
+          ve.arcs = ve.arcs.filter(arc => arc.life > 0);
           ve.timer += dt;
           if (ve.currentIndex < ve.targets.length && ve.timer >= ve.interval) {
             ve.timer = 0;
@@ -6734,14 +6750,14 @@
               if (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1) {
                 activeVisualEffects.push({ type: 'teslaCircleArc', enemy: hitEnemy, x: hitEnemy.x, y: hitEnemy.y, life: 0.3, maxLife: 0.3 });
                 let prevPoint = ve.currentIndex === 0 ? { x: ve.tower.x, y: ve.tower.y } : { x: ve.targets[ve.currentIndex - 1].x, y: ve.targets[ve.currentIndex - 1].y };
-                ve.arcs.push({ x1: prevPoint.x, y1: prevPoint.y, x2: hitEnemy.x, y2: hitEnemy.y });
+                ve.arcs.push({ x1: prevPoint.x, y1: prevPoint.y, x2: hitEnemy.x, y2: hitEnemy.y, life: 0.6, maxLife: 0.6 });
               }
             }
             ve.currentIndex++;
           }
           if (ve.currentIndex >= ve.targets.length) {
             ve.displayTimer = (ve.displayTimer || 0) + dt;
-            if (ve.displayTimer >= 0.3) activeVisualEffects.splice(i, 1);
+            if (ve.displayTimer >= 0.6) activeVisualEffects.splice(i, 1);
           }
         }
       }
@@ -6829,13 +6845,25 @@
         // 原本一般飛行物：完整保留
         // ==========================================
         if (!p.target || p.target.dead) {
-          projectiles.splice(i, 1);
-          continue;
+          if (p.type === 'arrow' && p.srcTower) {
+            const towerRange = TOWER_TYPES.arrow.range * (1 + ((p.srcTower.rngLv || 1) - 1) * 0.05) * (1 + getAbyssMatrixBonus('range'));
+            const replacements = enemies.filter(e => !e.dead && !e.teleportState && Math.hypot(e.x - p.srcX, e.y - p.srcY) <= towerRange);
+            replacements.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+            p.target = replacements[0] || null;
+          }
+          if (!p.target) { projectiles.splice(i, 1); continue; }
         }
         let dx = p.target.x - p.x;
         let dy = p.target.y - p.y;
         let dist = Math.hypot(dx, dy);
         let step = p.speed * dt;
+        if (p.type === 'arrow') {
+          const desiredAngle = Math.atan2(dy, dx);
+          let deltaAngle = ((desiredAngle - (p.angle || desiredAngle) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          const maxTurn = 12 * dt;
+          p.angle = (p.angle || desiredAngle) + Math.max(-maxTurn, Math.min(maxTurn, deltaAngle));
+          if (dist > step) { p.x += Math.cos(p.angle) * step; p.y += Math.sin(p.angle) * step; continue; }
+        }
         if (dist <= step) {
           if (p.type === 'builder') playSound('metalClang');
           else if (p.type === 'frost') playSound('iceShatter');
@@ -8376,7 +8404,7 @@
               sy = e.y + trail.dy * trail.length * retractRatio;
             }
             ctx.strokeStyle = `rgba(255, 166, 66, ${0.85 * (1 - trail.timer / total)})`;
-            ctx.lineWidth = 1.2;
+            ctx.lineWidth = 2.0;
             ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
           });
           ctx.restore();
@@ -8603,17 +8631,30 @@
           if (ve.type === 'timeWarpZone' && gameSettings.vfxMode !== 3) {
             const elapsed = Math.max(0, ve.maxLife - ve.life);
             const fadeT = Math.max(0, Math.min(1, (elapsed - 1.0) / 0.3));
-            const fade = 1 - fadeT * fadeT * (3 - 2 * fadeT);
+            let fade = 1, vanishScale = 1;
+            if (fadeT < 0.2) {
+              const t = fadeT / 0.2;
+              vanishScale = 1 + 0.12 * (t * t * (3 - 2 * t));
+            } else {
+              const t = (fadeT - 0.2) / 0.8;
+              const eased = t * t * (3 - 2 * t);
+              vanishScale = 1.12 * (1 - eased);
+              fade = 1 - eased;
+            }
             const ringAlpha = 0.30 * fade;
             ctx.save();
+            const popIn = Math.max(0, Math.min(1, elapsed / 0.12));
+            const popEase = popIn * popIn * (3 - 2 * popIn);
+            const settle = elapsed < 0.12 ? (0.15 + 0.93 * popEase) : (elapsed < 0.22 ? 1.08 - 0.08 * Math.pow((elapsed - 0.12) / 0.10, 2) * (3 - 2 * Math.min(1, (elapsed - 0.12) / 0.10)) : 1.0);
             ctx.translate(ve.x, ve.y);
+            ctx.scale(settle * vanishScale, settle * vanishScale);
             ctx.fillStyle = `rgba(255, 165, 70, ${ringAlpha})`;
             ctx.strokeStyle = `rgba(255, 176, 64, ${0.98 * fade})`;
             ctx.lineWidth = 2.2;
             ctx.beginPath(); ctx.arc(0, 0, ve.r || 70, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-            const clockR = (ve.r || 70) * 0.60;
-            ctx.fillStyle = `rgba(48, 27, 12, ${0.72 * fade})`;
+            const clockR = (ve.r || 70) * 0.75;
+            ctx.fillStyle = `rgba(48, 27, 12, ${0.35 * fade})`;
             ctx.strokeStyle = `rgba(255, 190, 95, ${fade})`;
             ctx.lineWidth = 2.2;
             ctx.beginPath(); ctx.arc(0, 0, clockR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -8747,7 +8788,7 @@
             ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.arc(ve.x, ve.y, curR * 0.75, 0, Math.PI * 2); ctx.stroke();
           } else if (ve.type === 'teslaChainProcess' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
-            ve.arcs.forEach(arc => drawJaggedLine(ctx, arc.x1, arc.y1, arc.x2, arc.y2, ve.isPromoted ? '#ffd700' : '#bd93f9'));
+            ve.arcs.forEach(arc => { ctx.save(); ctx.globalAlpha = Math.max(0, arc.life / (arc.maxLife || 0.6)); drawJaggedLine(ctx, arc.x1, arc.y1, arc.x2, arc.y2, ve.isPromoted ? '#ffd700' : '#bd93f9'); ctx.restore(); });
           } else if (ve.type === 'teslaCircleArc' && (gameSettings.vfxMode === 0 || gameSettings.vfxMode === 1)) {
             let tEnemy = ve.enemy;
             drawCircleArc(ctx, tEnemy && !tEnemy.dead ? tEnemy.x : ve.x, tEnemy && !tEnemy.dead ? tEnemy.y : ve.y, 12, '#bd93f9');
@@ -8795,7 +8836,7 @@ projectiles.forEach(p => {
     const perpendicular = p.angle + Math.PI / 2;
     // 五支箭矢同時飛行
     for (let a = -2; a <= 2; a++) {
-      const offset = a * 5;
+      const offset = a * 12.5;
       ctx.save();
       ctx.translate(
         Math.cos(perpendicular) * offset,
@@ -9131,7 +9172,7 @@ projectiles.forEach(p => {
           const bounds = getHexBounds();
           hexPanX = applyRubberBand(basePanX + dx, bounds.maxX);
           hexPanY = applyRubberBand(basePanY + dy, bounds.maxY);
-          abyssCanvas.style.transform = `translate(${hexPanX}px, ${hexPanY}px)`;
+          abyssCanvas.style.transform = `translate(${hexPanX}px, ${hexPanY}px) scale(${hexZoom})`;
         };
 
         const endHexDrag = () => {
@@ -9145,7 +9186,7 @@ projectiles.forEach(p => {
             hexPanX = clampedX;
             hexPanY = clampedY;
             abyssCanvas.style.transition = 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)';
-            abyssCanvas.style.transform = `translate(${hexPanX}px, ${hexPanY}px)`;
+            abyssCanvas.style.transform = `translate(${hexPanX}px, ${hexPanY}px) scale(${hexZoom})`;
           }
           setTimeout(() => { window._hexDragged = false; }, 50);
         };
@@ -9156,6 +9197,41 @@ projectiles.forEach(p => {
         abyssViewport.addEventListener('touchstart', e => { if (e.touches.length === 1) startHexDrag(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
         abyssViewport.addEventListener('touchmove', e => { if (isHexDragging && e.touches.length === 1) { e.preventDefault(); moveHexDrag(e.touches[0].clientX, e.touches[0].clientY); } }, { passive: false });
         abyssViewport.addEventListener('touchend', endHexDrag);
+
+        // 桌機滾輪縮放、觸控雙指捏合；只縮放六角星盤內容，不縮放外圍介面。
+        abyssViewport.addEventListener('wheel', e => {
+          e.preventDefault();
+          const oldZoom = hexZoom;
+          hexZoom = Math.max(0.5, Math.min(1, hexZoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)));
+          if (hexZoom !== oldZoom) {
+            const rect = abyssViewport.getBoundingClientRect();
+            const px = e.clientX - rect.left - rect.width / 2;
+            const py = e.clientY - rect.top - rect.height / 2;
+            const ratio = hexZoom / oldZoom;
+            hexPanX = px - (px - hexPanX) * ratio;
+            hexPanY = py - (py - hexPanY) * ratio;
+            abyssCanvas.style.transition = 'transform 0.12s ease-out';
+            applyHexTransform();
+          }
+        }, { passive: false });
+        let pinchStartDist = 0, pinchStartZoom = 1;
+        abyssViewport.addEventListener('touchstart', e => {
+          if (e.touches.length === 2) {
+            isHexDragging = false;
+            pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            pinchStartZoom = hexZoom;
+          }
+        }, { passive: true });
+        abyssViewport.addEventListener('touchmove', e => {
+          if (e.touches.length === 2 && pinchStartDist > 0) {
+            e.preventDefault();
+            const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            hexZoom = Math.max(0.5, Math.min(1, pinchStartZoom * d / pinchStartDist));
+            abyssCanvas.style.transition = 'none';
+            applyHexTransform();
+          }
+        }, { passive: false });
+        abyssViewport.addEventListener('touchend', e => { if (e.touches.length < 2) pinchStartDist = 0; });
       }
       
       window.addEventListener('mousemove', () => isMouseInput = true);
