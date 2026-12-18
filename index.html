@@ -1762,7 +1762,21 @@
       { id: 'L4_15', q: -3, r: 1,  name: '虛空原晶獲取量 +1', cost: 6, type: 'voidShardBonus', val: 1 },
       { id: 'L4_16', q: -3, r: 0,  name: '升級塔金幣 -15%', cost: 5, type: 'upgCostReduce', val: 0.15 },
       { id: 'L4_17', q: -2, r: -1, name: '主動技能冷卻 -10%', cost: 6, type: 'skillCd', val: 0.10 },
-      { id: 'L4_18', q: -1, r: -2, name: '點金之塔數量上限 +1', cost: 6, type: 'maxGoldTowers', val: 1 }
+      { id: 'L4_18', q: -1, r: -2, name: '點金之塔數量上限 +1', cost: 6, type: 'maxGoldTowers', val: 1 },
+
+      // 第五層（自正上方順時針 1~24 號；本層開放奇數節點）
+      { id: 'L5_1',  q: 0,  r: -4, name: '擊殺金幣 +25%', cost: 5, type: 'killGold', val: 0.25 },
+      { id: 'L5_3',  q: 2,  r: -4, name: '防禦塔射程 +15%', cost: 7, type: 'range', val: 0.15 },
+      { id: 'L5_5',  q: 4,  r: -4, name: '防禦塔癱瘓時間 -25%', cost: 6, type: 'stunReduce', val: 0.25 },
+      { id: 'L5_7',  q: 4,  r: -2, name: '鑽石獲取 +10%', cost: 7, type: 'crystalGain', val: 0.10 },
+      { id: 'L5_9',  q: 4,  r: 0,  name: '主動技能時間 +20%', cost: 6, type: 'skillDur', val: 0.20 },
+      { id: 'L5_11', q: 2,  r: 2,  name: '防禦塔攻速 +15%', cost: 7, type: 'atkSpd', val: 0.15 },
+      { id: 'L5_13', q: 0,  r: 4,  name: '防禦塔基礎攻擊 +25%', cost: 7, type: 'baseAtk', val: 0.25 },
+      { id: 'L5_15', q: -2, r: 4,  name: '主動技能冷卻 -15%', cost: 7, type: 'skillCd', val: 0.15 },
+      { id: 'L5_17', q: -4, r: 4,  name: '超能過載時間 +2.5秒', cost: 6, type: 'overdriveDur', val: 2.5 },
+      { id: 'L5_19', q: -4, r: 2,  name: '全局科技解放等級 +10', cost: 10, type: 'techCapBonus', val: 10 },
+      { id: 'L5_21', q: -4, r: 0,  name: '升級塔金幣 -20%', cost: 6, type: 'upgCostReduce', val: 0.20 },
+      { id: 'L5_23', q: -2, r: -2, name: '星核微粒獲取 +30%', cost: 7, type: 'particleGain', val: 0.30 }
     ];
 
     function isHexAdjacent(a, b) {
@@ -3523,7 +3537,7 @@
         sage: ['★★★ 賢者', '特色：生命值很高、移動速度稍慢。\n抗性：降低所有負面狀態效果 40%、降低所受到的傷害 20%。\n技能【聖輝光盾】：每8秒召喚範圍65px、持續3秒金色光盾，使範圍內敵人免疫所有傷害與負面狀態。'],
         thunder_lord: ['★★★ 雷霆領主', '特色：生命值高、移動速度快。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【天罰雷擊】：每3秒降下兩道雷霆，使其癱瘓2秒並解除增益效果。'],
         soul_linker: ['★★★ 魂鏈使者', '特色：生命值極高、移動速度很慢。\n抗性：降低所有負面狀態效果 40%、降低受到傷害的 20%。\n技能【靈魂共鳴鏈】：每 5 秒向範圍 80px 內最多 10 名敵人發射靈魂光束，連接後該連通網絡內所有敵人平均分攤傷害與治療。'],
-        time_wizard: ['★★★★ 時間術士', '特色：生命值為 0 號坦克的 3.2 倍，移動速度 39px/秒。\n抗性：降低所有負面狀態效果 50%、降低所受到的傷害 35%。\n技能【時間加速】：每 8 秒使範圍 70px 內其他敵人的時間流速加快 30%，持續 4 秒；加快移動、攻擊與技能冷卻／延遲時間。'],
+        time_wizard: ['★★★★ 時間術士', '特色：生命值很高，移動速度 39px/秒。\n抗性：降低所有負面狀態效果 50%、降低所受到的傷害 35%。\n技能【時間加速】：每 8 秒使範圍 70px 內其他敵人的時間流速加快 30%，持續 4 秒；加快移動、攻擊與技能冷卻／延遲時間。'],
         abyss_boss: ['🌌 深淵 BOSS', '特色：深淵降臨的終極霸主，擁有極高生命值與全負面抗性。\n技能【虛空旋渦】：每7.5秒開啟持續3秒的黑色旋渦，免疫所有傷害並將受到傷害的40%轉化為自身治療。\n技能【深淵衝擊波】：旋渦結束時釋放全場衝擊波，使全場防禦塔癱瘓4秒。\n技能【深淵狂暴】：生命值低於25%時觸發，移動速度提升30%。']
       };
       if (intros[type]) {
@@ -4321,7 +4335,7 @@
         resistances = '所有負面狀態效果降低 40%、降低受到傷害的 20%';
         skills = '【靈魂共鳴鏈】每 5 秒向範圍 80px 內最多 10 名敵人射出白色光輝射線；連接後同網絡敵人平均分攤傷害與治療，僅死亡時斷線';
       } else if (type === 'time_wizard') {
-        hp = (baseHp * 3) * 3.2; // 0號坦克的 3.2 倍
+        hp = (baseHp * 3) * 5; // 0號坦克的 5 倍
         atk = baseAtk * 1.8;
         speed = 0.65; // 39px/秒
         atkSpeedStr = `${Math.floor(atk)}/1s`;
@@ -8386,9 +8400,12 @@
         drawEnemyBaseVisual(ctx, e.type, e.x, e.y, size, e.isCharging);
 
         if (e.timeAccelTrails && e.timeAccelTrails.length && gameSettings.vfxMode !== 3) {
+          // 時間加速視覺：高亮橘金色能量弧、外發光與核心粒子；在每個敵人的繪製階段繪製，保持與敵人圖層同步。
           ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
           ctx.lineCap = 'round';
-          e.timeAccelTrails.forEach(trail => {
+          const pulse = performance.now() * 0.012 + (e.x + e.y) * 0.03;
+          e.timeAccelTrails.forEach((trail, trailIndex) => {
             const grow = 0.08, total = 0.24;
             let sx, sy, ex, ey;
             if (trail.timer < grow) {
@@ -8403,10 +8420,29 @@
               sx = e.x + trail.dx * trail.length * retractRatio;
               sy = e.y + trail.dy * trail.length * retractRatio;
             }
-            ctx.strokeStyle = `rgba(255, 166, 66, ${0.85 * (1 - trail.timer / total)})`;
-            ctx.lineWidth = 2.0;
+            const alpha = Math.max(0, 1 - trail.timer / total);
+            // 柔光底線
+            ctx.strokeStyle = `rgba(255, 112, 20, ${0.62 * alpha})`;
+            ctx.lineWidth = 7;
+            ctx.shadowColor = '#ff7a18'; ctx.shadowBlur = 12;
             ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+            // 明亮核心線
+            ctx.shadowBlur = 5;
+            ctx.strokeStyle = `rgba(255, 224, 145, ${0.98 * alpha})`;
+            ctx.lineWidth = 3.2;
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+            // 起點與端點的能量火花
+            ctx.shadowBlur = 9;
+            ctx.fillStyle = `rgba(255, 190, 75, ${alpha})`;
+            ctx.beginPath(); ctx.arc(ex, ey, 2.1 + Math.sin(pulse + trailIndex) * 0.55, 0, Math.PI * 2); ctx.fill();
           });
+          // 敵人周圍的雙層流速環，讓加速狀態在視覺上更容易辨認
+          const ringR = size + 5 + Math.sin(pulse) * 1.5;
+          ctx.shadowColor = '#ff8c24'; ctx.shadowBlur = 13;
+          ctx.strokeStyle = 'rgba(255, 139, 35, 0.82)'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(e.x, e.y, ringR, pulse * 0.35, pulse * 0.35 + Math.PI * 1.25); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 218, 130, 0.72)'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(e.x, e.y, ringR + 3, -pulse * 0.28, -pulse * 0.28 + Math.PI * 0.82); ctx.stroke();
           ctx.restore();
         }
 
