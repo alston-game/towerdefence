@@ -1,7 +1,6 @@
 <html lang="zh-TW">
 <head>
   <meta name="google-site-verification" content="mBoSFiWzOPQ_cOdfL67BpcxOGVchYbe5ft8uCvudcfI" />
-  
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
@@ -565,6 +564,59 @@
     #touch-place-cancel { background: #ff5555; color: #fff;}
     #touch-place-drag-handle { width: 38px; height: 38px; margin-left: -19px; margin-top: -19px; background: rgba(30, 31, 41, 0.92); border: 2px solid var(--cyan); color: var(--cyan); cursor: grab;}
     #touch-place-drag-handle:active { background: var(--cyan); color: #12131C; cursor: grabbing;}
+
+    /* SEO 遊戲介紹區：純內容區塊，不介入遊戲邏輯 */
+    #seo-game-intro {
+      width: 100%;
+      max-width: 1000px;
+      flex: 0 0 100%;
+      margin: 24px auto 32px;
+      padding: 22px;
+      color: #e8e8f0;
+      background: #1e1f29;
+      border: 1px solid #44475a;
+      border-radius: 12px;
+      line-height: 1.8;
+      user-select: text;
+    }
+    #seo-game-intro h1, #seo-game-intro h2 {
+      color: #8be9fd;
+      line-height: 1.4;
+      margin: 0 0 10px;
+    }
+    #seo-game-intro h1 { font-size: clamp(21px, 3vw, 28px); }
+    #seo-game-intro h2 { font-size: 18px; margin-top: 20px; }
+    #seo-game-intro p { margin: 8px 0; color: #d6d6e0; }
+    #seo-game-intro ul { padding-left: 22px; margin: 8px 0; }
+    #seo-game-intro li { margin: 5px 0; }
+    #seo-game-intro .seo-intro-lead { color: #fff; font-size: 15px; }
+    #seo-game-intro .seo-feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    #seo-game-intro .seo-feature {
+      padding: 12px;
+      background: #282a36;
+      border: 1px solid #44475a;
+      border-radius: 8px;
+    }
+    #seo-game-intro .seo-feature strong { color: #f1fa8c; }
+    #seo-game-intro .seo-faq {
+      padding-top: 10px;
+      border-top: 1px solid #44475a;
+      margin-top: 14px;
+    }
+    @media (max-width: 600px) {
+      #seo-game-intro { padding: 16px; margin-top: 18px; }
+      #seo-game-intro .seo-feature-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 1024px) and (orientation: landscape) {
+      #game-workspace { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; }
+      #seo-game-intro { order: 3; }
+    }
+
   </style>
   <title>深淵塔防｜免費線上策略塔防遊戲</title>
   <meta name="description" content="免費遊玩深淵塔防！建造並升級防禦塔、迎戰不斷增強的敵人、解鎖全局科技與深淵矩陣，挑戰更高波次，體驗充滿策略與成長要素的線上塔防遊戲。">
@@ -756,6 +808,58 @@
         </div>
       </div>
     </div> <!-- /#side-controls-wrapper 結束 -->
+
+
+    <!-- SEO 文字介紹：提供玩家與搜尋引擎可閱讀的遊戲玩法資訊 -->
+    <section id="seo-game-intro" aria-labelledby="seo-game-title">
+      <h1 id="seo-game-title">深淵塔防｜免費線上策略塔防遊戲</h1>
+      <p class="seo-intro-lead">
+        《深淵塔防》是一款可直接在瀏覽器遊玩的免費線上塔防遊戲。玩家需要在敵軍行進路線旁部署防禦塔，
+        善用不同塔種與主動技能守護主城，並透過戰鬥資源逐步強化防線，挑戰越來越強大的敵人與首領。
+      </p>
+
+      <h2>遊戲特色與策略玩法</h2>
+      <div class="seo-feature-grid">
+        <div class="seo-feature">
+          <strong>🏰 建造與升級防禦塔</strong>
+          <p>在戰場上選擇合適位置建造防禦塔，依照戰況提升攻擊、射程、攻速與各塔專屬能力，安排你的防守策略。</p>
+        </div>
+        <div class="seo-feature">
+          <strong>⚡ 主動技能與戰場應變</strong>
+          <p>除了防禦塔配置，也能使用並強化主動技能，在敵軍進攻時把握時機支援防線。</p>
+        </div>
+        <div class="seo-feature">
+          <strong>💎 全局科技與永久成長</strong>
+          <p>運用戰鬥中取得的資源升級全局科技，強化防禦能力與長期發展，讓後續挑戰更有策略深度。</p>
+        </div>
+        <div class="seo-feature">
+          <strong>🌌 深淵矩陣與防禦塔晉升</strong>
+          <p>逐步解鎖深淵矩陣相關強化，培養防禦塔並突破原有成長上限，追求更高波次的挑戰。</p>
+        </div>
+      </div>
+
+      <h2>如何遊玩深淵塔防？</h2>
+      <ul>
+        <li>觀察敵軍路線與戰場狀況，在合適的位置建造防禦塔。</li>
+        <li>消滅敵人並累積金幣等資源，用於建造及強化防禦。</li>
+        <li>搭配主動技能、全局科技與防禦塔專屬能力，調整你的防守組合。</li>
+        <li>逐步解鎖深淵矩陣與更多成長強化，迎戰更高波次及強大的首領。</li>
+      </ul>
+
+      <h2>常見問題</h2>
+      <div class="seo-faq">
+        <p><strong>深淵塔防是什麼類型的遊戲？</strong></p>
+        <p>深淵塔防是一款以建造防禦塔、抵禦敵軍波次與策略升級為核心的線上塔防遊戲。</p>
+      </div>
+      <div class="seo-faq">
+        <p><strong>需要下載或安裝遊戲嗎？</strong></p>
+        <p>不需要另外下載安裝程式，使用支援的網頁瀏覽器開啟遊戲頁面即可遊玩。</p>
+      </div>
+      <div class="seo-faq">
+        <p><strong>遊戲中有哪些成長系統？</strong></p>
+        <p>遊戲包含防禦塔升級、主動技能強化、全局科技及深淵矩陣等成長內容，讓玩家逐步建立更強大的防線。</p>
+      </div>
+    </section>
 
   </div> <!-- /#game-workspace 結束 -->
 
