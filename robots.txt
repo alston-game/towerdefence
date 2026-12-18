@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alston-game.github.io/towerdefence/sitemap.xml
