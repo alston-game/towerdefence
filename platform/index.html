@@ -277,6 +277,14 @@ footer a { color:#93c5fd; }
           placeholder="搜尋遊戲名稱或類型..."
           aria-label="搜尋遊戲"
         >
+        <button
+          type="button"
+          id="searchButton"
+          class="btn"
+          style="margin-top:0; border:0; cursor:pointer;"
+        >
+          搜尋
+        </button>
       </div>
     </div>
   </div>
@@ -586,6 +594,17 @@ function filterGames() {
 
 /* 搜尋事件 */
 searchInput.addEventListener("input", filterGames);
+
+document.getElementById("searchButton")
+  .addEventListener("click", filterGames);
+
+searchInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    filterGames();
+    searchInput.blur();
+  }
+});
 
 /* 分類按鈕事件 */
 filters.forEach(button => {
