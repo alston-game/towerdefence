@@ -78,6 +78,37 @@ h1 {
   max-width:580px;
   margin-top:25px;
 }
+/* 獨立搜尋結果區域 */
+.search-results {
+  display:none;
+  max-width:580px;
+  margin-top:18px;
+  padding:18px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+}
+
+.search-results h3 {
+  margin:0 0 12px;
+  font-size:17px;
+}
+
+.search-result-grid {
+  display:grid;
+  grid-template-columns:1fr;
+  gap:10px;
+}
+
+.search-result-grid .card-art {
+  height:75px;
+  font-size:35px;
+}
+
+.search-result-grid .card-body {
+  padding:12px;
+}
+
 input {
   min-width:0;
   flex:1;
@@ -285,6 +316,18 @@ footer a { color:#93c5fd; }
         >
           搜尋
         </button>
+      </div>
+      <!-- 獨立搜尋結果區域 -->
+      <div id="searchResults" class="search-results">
+
+        <h3>搜尋結果</h3>
+
+        <div id="searchResultGrid" class="grid"></div>
+
+        <div id="searchEmptyMessage" class="empty">
+          找不到符合條件的遊戲，試試其他關鍵字。
+        </div>
+
       </div>
     </div>
   </div>
@@ -541,10 +584,11 @@ function renderGames() {
   filterGames();
 }
 
-/* 搜尋及分類篩選 */
-function filterGames() {
+/* ==========================================
+   遊戲探索：只負責分類篩選
+========================================== */
 
-  const keyword = searchInput.value.trim().toLowerCase();
+function filterGames() {
 
   let visible = 0;
   let availableVisible = 0;
@@ -559,24 +603,13 @@ function filterGames() {
 
     if (!game) return;
 
-    const searchableText = [
-      game.name,
-      game.description,
-      ...game.categories.map(category => categoryNames[category] || category),
-      ...game.categoryLabels
-    ].join(" ").toLowerCase();
-
-    const matchesKeyword = searchableText.includes(keyword);
-
     const matchesCategory =
       activeCategory === "all" ||
       game.categories.includes(activeCategory);
 
-    const show = matchesKeyword && matchesCategory;
+    card.style.display = matchesCategory ? "" : "none";
 
-    card.style.display = show ? "" : "none";
-
-    if (show) {
+    if (matchesCategory) {
       visible++;
 
       if (game.status === "available") {
@@ -591,6 +624,66 @@ function filterGames() {
     "顯示 " + visible + " 個項目 · " +
     availableVisible + " 款已開放";
 }
+
+
+/* ==========================================
+   搜尋系統：只負責顯示搜尋結果
+========================================== */
+
+const searchResults = document.getElementById("searchResults");
+const searchResultGrid = document.getElementById("searchResultGrid");
+const searchEmptyMessage = document.getElementById("searchEmptyMessage");
+
+function searchGames() {
+
+  const keyword = searchInput.value.trim().toLowerCase();
+
+  searchResultGrid.innerHTML = "";
+
+  // 沒有輸入文字時，隱藏搜尋結果區域
+  if (!keyword) {
+    searchResults.style.display = "none";
+    return;
+  }
+
+  const matchedGames = games.filter(game => {
+
+    const searchableText = [
+      game.name,
+      game.description,
+      ...game.categories.map(
+        category => categoryNames[category] || category
+      ),
+      ...game.categoryLabels
+    ].join(" ").toLowerCase();
+
+    return searchableText.includes(keyword);
+  });
+
+  searchResults.style.display = "block";
+
+  matchedGames.forEach(game => {
+    searchResultGrid.appendChild(createGameCard(game));
+  });
+
+  searchEmptyMessage.style.display =
+    matchedGames.length ? "none" : "block";
+}
+
+
+/* 搜尋事件 */
+searchInput.addEventListener("input", searchGames);
+
+document.getElementById("searchButton")
+  .addEventListener("click", searchGames);
+
+searchInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    searchGames();
+    searchInput.blur();
+  }
+});
 
 /* 搜尋事件 */
 searchInput.addEventListener("input", filterGames);
