@@ -352,9 +352,15 @@ footer a { color:#93c5fd; }
           <span class="tag">塔防</span>
           <span class="tag">免費遊玩</span>
         </div>
-
-        <a class="btn" href="../">立即遊玩 →</a>
-        <a class="btn secondary" href="../guides/towerdefence-guide.html">查看攻略</a>
+        <a class="btn" href="../games/abyss-tower-defense/">
+          查看遊戲介紹 →
+        </a>
+        <a class="btn secondary" href="../">
+          立即遊玩
+        </a>
+        <a class="btn secondary" href="../guides/towerdefence-guide.html">
+          查看攻略
+        </a>
       </div>
     </article>
   </section>
@@ -436,7 +442,6 @@ footer a { color:#93c5fd; }
 */
 
 const games = [
-
   {
     id: "abyss-tower-defense",
     name: "深淵塔防",
@@ -447,7 +452,6 @@ const games = [
     url: "../games/abyss-tower-defense/",
     status: "available"
   },
-
   {
     id: "more-strategy",
     name: "更多策略遊戲",
@@ -458,7 +462,6 @@ const games = [
     url: "",
     status: "coming"
   },
-
   {
     id: "action-adventure",
     name: "動作冒險遊戲",
@@ -469,7 +472,6 @@ const games = [
     url: "",
     status: "coming"
   },
-
   {
     id: "casual-puzzle",
     name: "休閒益智遊戲",
@@ -479,6 +481,16 @@ const games = [
     icon: "🧩",
     url: "",
     status: "coming"
+  },
+  {
+    id: "tower-defense-guide",
+    name: "深淵塔防攻略",
+    description: "十種防禦塔配置、六種技能運用與完整成長攻略。",
+    categories: ["strategy", "tower"],
+    categoryLabels: ["攻略", "塔防"],
+    icon: "📖",
+    url: "../guides/towerdefence-guide.html",
+    status: "guide"
   }
 
 ];
@@ -505,6 +517,7 @@ const categoryNames = {
 function createGameCard(game) {
 
   const isAvailable = game.status === "available";
+  const isGuide = game.status === "guide";
 
   const card = document.createElement("article");
   card.className = "card game-card";
@@ -545,6 +558,9 @@ function createGameCard(game) {
   if (isAvailable) {
     status.className = "status";
     status.textContent = "● 現正開放遊玩";
+  } else if (isGuide) {
+    status.className = "status";
+    status.textContent = "● 攻略文章";
   } else {
     status.className = "status soon";
     status.textContent = "● 即將推出";
@@ -559,7 +575,7 @@ function createGameCard(game) {
   content.appendChild(body);
 
   // 已開放遊戲才提供可點擊的遊戲連結
-  if (isAvailable && game.url) {
+  if (game.url) {
     const link = document.createElement("a");
     link.href = game.url;
     link.setAttribute("aria-label", "遊玩 " + game.name);
