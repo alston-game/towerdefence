@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>深淵遊戲平台｜免費線上遊戲入口</title>
+  <meta name="description" content="歡迎來到深淵遊戲平台，從《深淵塔防》開始，探索策略、塔防與更多免費線上遊戲。免下載，直接在瀏覽器遊玩。">
+  <link rel="canonical" href="https://alston-game.github.io/towerdefence/platform/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:title" content="深淵遊戲平台｜免費線上遊戲入口">
+  <meta property="og:description" content="從《深淵塔防》開始，探索更多免費線上遊戲。免下載，直接在瀏覽器遊玩。">
+  <meta property="og:url" content="https://alston-game.github.io/towerdefence/platform/">
+  <meta name="theme-color" content="#090d18">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d18;
+      --panel: #111a2c;
+      --line: #293957;
+      --text: #edf3ff;
+      --muted: #a9b8d2;
+      --accent: #70d7ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 50% -20%, #20365b 0, transparent 55%), var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif;
+      line-height: 1.7;
+    }
+    a { color: inherit; }
+    .wrap { width: min(1080px, calc(100% - 36px)); margin: auto; }
+    header { padding: 24px 0; border-bottom: 1px solid #ffffff18; }
+    .brand { font-weight: 800; letter-spacing: .08em; }
+    .brand span { color: var(--accent); }
+    .hero { padding: 76px 0 62px; text-align: center; }
+    .eyebrow { color: var(--accent); letter-spacing: .18em; font-size: .82rem; font-weight: 700; }
+    h1 { font-size: clamp(2.2rem, 7vw, 4.5rem); line-height: 1.15; margin: 14px 0; }
+    .hero p { max-width: 680px; margin: 18px auto; color: var(--muted); font-size: 1.08rem; }
+    .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-weight: 750;
+      background: linear-gradient(135deg, #79e0ff, #5ca8ff);
+      color: #07111f;
+    }
+    .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+    section { padding: 26px 0 48px; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+    h2 { font-size: 1.55rem; margin: 0; }
+    .section-head p { margin: 0; color: var(--muted); font-size: .92rem; }
+    .game-card {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 26px;
+      padding: 26px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: linear-gradient(135deg, #172640, #101827);
+    }
+    .art {
+      min-height: 220px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      background: radial-gradient(circle at 50% 45%, #375b88, #111a2b 68%);
+      font-size: clamp(2.5rem, 8vw, 5rem);
+    }
+    .art small { display: block; font-size: .85rem; color: #c8d8ef; letter-spacing: .15em; }
+    .game-card h3 { font-size: 1.6rem; margin: 4px 0 8px; }
+    .game-card p { color: var(--muted); margin: 0 0 18px; }
+    .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 20px; }
+    .tag { font-size: .8rem; color: #cdeeff; border: 1px solid #42617d; padding: 4px 9px; border-radius: 99px; }
+    .future { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .future article { border: 1px dashed #40516d; border-radius: 16px; padding: 20px; background: #10182788; }
+    .future h3 { margin: 0 0 6px; font-size: 1.05rem; }
+    .future p { margin: 0; color: var(--muted); font-size: .92rem; }
+    .note { color: var(--muted); font-size: .9rem; margin-top: 16px; }
+    footer { border-top: 1px solid #ffffff18; padding: 24px 0 36px; color: var(--muted); font-size: .88rem; }
+    @media(max-width:700px) {
+      .hero { padding: 54px 0 42px; }
+      .game-card { grid-template-columns: 1fr; padding: 17px; }
+      .art { min-height: 170px; }
+      .future { grid-template-columns: 1fr; }
+      .section-head { display: block; }
+      .section-head p { margin-top: 5px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap brand">深淵<span>遊戲</span>平台</div>
+</header>
+<main>
+  <div class="wrap">
+    <section class="hero">
+      <div class="eyebrow">PLAY • STRATEGY • DISCOVER</div>
+      <h1>進入深淵，<br>開始你的下一場挑戰。</h1>
+      <p>這裡是深淵遊戲平台的入口。從策略塔防開始，逐步探索更多不同類型的免費線上遊戲。無須下載，打開瀏覽器即可遊玩。</p>
+      <div class="actions">
+        <a class="btn" href="../">立即遊玩《深淵塔防》</a>
+        <a class="btn secondary" href="../guides/towerdefence-guide.html">閱讀遊戲攻略</a>
+      </div>
+    </section>
+
+    <section aria-labelledby="games-title">
+      <div class="section-head">
+        <h2 id="games-title">遊戲專區</h2>
+        <p>目前開放遊玩的遊戲</p>
+      </div>
+      <article class="game-card">
+        <div class="art" aria-label="深淵塔防主題圖示">
+          ⚔️
+          <div><small>DEFEND THE ABYSS</small></div>
+        </div>
+        <div>
+          <div class="eyebrow">FEATURED GAME · 01</div>
+          <h3>深淵塔防</h3>
+          <p>運用特色防禦塔、主動技能與成長系統建立防線，抵禦一波波敵軍，挑戰更高波次與深淵首領。</p>
+          <div class="tags">
+            <span class="tag">策略</span>
+            <span class="tag">塔防</span>
+            <span class="tag">免下載</span>
+            <span class="tag">瀏覽器遊玩</span>
+          </div>
+          <a class="btn" href="../">進入遊戲</a>
+        </div>
+      </article>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>更多遊戲，陸續登場</h2>
+        <p>平台擴充中的遊戲展示區</p>
+      </div>
+      <div class="future">
+        <article>
+          <h3>冒險與探索</h3>
+          <p>未來規劃加入不同玩法的冒險遊戲。</p>
+        </article>
+        <article>
+          <h3>益智與解謎</h3>
+          <p>未來規劃加入考驗觀察與思考的遊戲。</p>
+        </article>
+        <article>
+          <h3>動作與挑戰</h3>
+          <p>未來規劃加入節奏明快的挑戰型遊戲。</p>
+        </article>
+      </div>
+      <p class="note">平台會員、雲端進度、成就與排行榜仍屬後續規劃功能，目前尚未啟用。</p>
+    </section>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    深淵遊戲平台｜持續開發中　·　
+    <a href="../">深淵塔防</a>　·　
+    <a href="../guides/towerdefence-guide.html">遊戲攻略</a>
+  </div>
+</footer>
+</body>
+</html>
