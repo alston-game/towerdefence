@@ -51,8 +51,8 @@ let currentClass = null;
 // 角色動畫設定
 const animationConfig = {
   idle: {
-    frames: 2,
-    speed: 3
+    frames: 1,
+    speed: 1
   },
 
   walk: {
@@ -479,11 +479,19 @@ function drawGame() {
 function updatePlayerAnimation(deltaTime, dx, dy) {
   const isMoving = Math.hypot(dx, dy) > 0.05;
 
-  player.moving = isMoving;
-  player.animation = isMoving ? "walk" : "idle";
+  const nextAnimation = isMoving ? "walk" : "idle";
 
+  player.moving = isMoving;
+
+  // 動畫狀態改變時，重設影格
+  if (player.animation !== nextAnimation) {
+    player.animation = nextAnimation;
+    player.frame = 0;
+    player.frameTimer = 0;
+  }
+
+  // 判斷角色面向
   if (isMoving) {
-    // 判斷角色面向
     if (Math.abs(dx) > Math.abs(dy)) {
       player.facing = dx > 0 ? "right" : "left";
     } else {
@@ -491,21 +499,22 @@ function updatePlayerAnimation(deltaTime, dx, dy) {
     }
   }
 
-  const config = animationConfig[player.animation];
+  // 停止時固定第一格
+  if (!isMoving) {
+    player.frame = 0;
+    player.frameTimer = 0;
+    return;
+  }
+
+  // 播放四格行走動畫
+  const config = animationConfig.walk;
+  const frameDuration = 1 / config.speed;
 
   player.frameTimer += deltaTime;
 
-  const frameDuration = 1 / config.speed;
-
-  if (player.frameTimer >= frameDuration) {
-    player.frameTimer = 0;
-
-    player.frame =
-      (player.frame + 1) % config.frames;
-  }
-
-  if (!isMoving && player.frame >= config.frames) {
-    player.frame = 0;
+  while (player.frameTimer >= frameDuration) {
+    player.frameTimer -= frameDuration;
+    player.frame = (player.frame + 1) % config.frames;
   }
 }
 
