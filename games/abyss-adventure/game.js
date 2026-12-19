@@ -1,6 +1,53 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const startButton = document.getElementById("startButton");
+const classData = {
+  warrior: {
+    name: "劍士",
+    description: "擅長近距離戰鬥，擁有較高的生命與防禦能力。",
+    maxHP: 150,
+    maxMP: 60,
+    attack: 15,
+    defense: 12,
+    speed: 210,
+    weapon: "長劍",
+    bodyColor: "#5276a8",
+    hairColor: "#30243e",
+    weaponColor: "#dce8f5"
+  },
+
+  mage: {
+    name: "法師",
+    description: "操縱魔法力量，擁有強大的遠距離攻擊能力。",
+    maxHP: 90,
+    maxMP: 150,
+    attack: 20,
+    defense: 4,
+    speed: 195,
+    weapon: "魔法杖",
+    bodyColor: "#8052b5",
+    hairColor: "#29213d",
+    weaponColor: "#c59cff"
+  },
+
+  ranger: {
+    name: "遊俠",
+    description: "擅長遠程攻擊，移動靈活，能快速應對敵人。",
+    maxHP: 110,
+    maxMP: 100,
+    attack: 17,
+    defense: 7,
+    speed: 235,
+    weapon: "長弓",
+    bodyColor: "#3d8960",
+    hairColor: "#302b24",
+    weaponColor: "#c7a36b"
+  }
+};
+
+let selectedClass = "warrior";
+let currentClass = null;
+
 const gameMenu = document.getElementById("game-menu");
 
 canvas.style.touchAction = "none";
@@ -16,7 +63,7 @@ const world = {
 const player = {
   x: 1200,
   y: 900,
-  speed: 230,
+  speed: 210,
   radius: 13
 };
 
@@ -112,27 +159,61 @@ function drawTree(x, y, size) {
 }
 
 function drawPlayer(x, y) {
+  const data = currentClass || classData[selectedClass];
+
   // 角色陰影
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
   ctx.ellipse(x, y + 13, 13, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 角色身體
-  ctx.fillStyle = "#7358ad";
+  // 身體
+  ctx.fillStyle = data.bodyColor;
   ctx.fillRect(x - 9, y - 5, 18, 22);
 
-  // 角色頭部
+  // 頭部
   ctx.fillStyle = "#e4c6a4";
   ctx.beginPath();
   ctx.arc(x, y - 13, 9, 0, Math.PI * 2);
   ctx.fill();
 
   // 頭髮
-  ctx.fillStyle = "#30243e";
+  ctx.fillStyle = data.hairColor;
   ctx.beginPath();
   ctx.arc(x, y - 17, 9, Math.PI, Math.PI * 2);
   ctx.fill();
+
+  // 職業武器
+  ctx.strokeStyle = data.weaponColor;
+  ctx.lineWidth = 3;
+
+  if (selectedClass === "warrior") {
+    // 長劍
+    ctx.beginPath();
+    ctx.moveTo(x + 9, y + 3);
+    ctx.lineTo(x + 19, y - 13);
+    ctx.stroke();
+  }
+
+  if (selectedClass === "mage") {
+    // 魔法杖
+    ctx.beginPath();
+    ctx.moveTo(x + 12, y + 12);
+    ctx.lineTo(x + 12, y - 19);
+    ctx.stroke();
+
+    ctx.fillStyle = "#d6a5ff";
+    ctx.beginPath();
+    ctx.arc(x + 12, y - 21, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (selectedClass === "ranger") {
+    // 長弓
+    ctx.beginPath();
+    ctx.arc(x + 12, y, 12, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+  }
 }
 
 function drawJoystick() {
@@ -294,8 +375,52 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
+function updateClassDetails() {
+  const data = classData[selectedClass];
+
+  document.getElementById("class-name").textContent = data.name;
+
+  document.getElementById("class-description").textContent =
+    data.description;
+
+  document.getElementById("class-stats").innerHTML = `
+    <span>生命 HP：${data.maxHP}</span>
+    <span>魔力 MP：${data.maxMP}</span>
+    <span>攻擊力：${data.attack}</span>
+    <span>防禦力：${data.defense}</span>
+    <span>移動速度：${data.speed}</span>
+  `;
+
+  document.getElementById("class-weapon").textContent =
+    "初始武器：" + data.weapon;
+
+  document.querySelectorAll(".class-card").forEach(card => {
+    card.classList.toggle(
+      "selected",
+      card.dataset.class === selectedClass
+    );
+  });
+}
+
+document.querySelectorAll(".class-card").forEach(card => {
+  card.addEventListener("click", () => {
+    selectedClass = card.dataset.class;
+    updateClassDetails();
+  });
+});
+
+updateClassDetails();
+
 function startGame() {
   if (gameStarted) return;
+
+  currentClass = { ...classData[selectedClass] };
+
+  player.speed = currentClass.speed;
+
+  // 從各職業資料初始化角色位置
+  player.x = world.width / 2;
+  player.y = world.height / 2;
 
   gameStarted = true;
   gameMenu.style.display = "none";
