@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>深淵塔防攻略：10 種防禦塔配置、升級與技能運用指南</title>
+  <meta name="description" content="《深淵塔防》攻略指南：認識十種防禦塔定位、配置與升級思路，掌握六種主動技能的使用時機，並了解全局科技、深淵矩陣與塔晉升系統。">
+  <link rel="canonical" href="https://alston-game.github.io/towerdefence/guides/towerdefence-guide.html">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:title" content="深淵塔防攻略：10 種防禦塔配置、升級與技能運用指南">
+  <meta property="og:description" content="從防禦塔定位、配置思路到六種主動技能，掌握《深淵塔防》的策略重點。">
+  <meta property="og:url" content="https://alston-game.github.io/towerdefence/guides/towerdefence-guide.html">
+  <meta name="theme-color" content="#090d18">
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d18;
+      --panel: #111a2c;
+      --line: #293957;
+      --text: #edf3ff;
+      --muted: #b0bfd7;
+      --accent: #70d7ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 50% -20%, #20365b 0, transparent 50%), var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif;
+      line-height: 1.85;
+    }
+    a { color: #8edfff; }
+    .wrap { width: min(850px, calc(100% - 36px)); margin: auto; }
+    header { padding: 22px 0; border-bottom: 1px solid #ffffff18; }
+    .brand { font-weight: 800; letter-spacing: .08em; color: var(--text); text-decoration: none; }
+    .crumb { color: var(--muted); font-size: .9rem; margin-top: 22px; }
+    .hero { padding: 35px 0 28px; }
+    .eyebrow { color: var(--accent); font-size: .8rem; letter-spacing: .16em; font-weight: 700; }
+    h1 { font-size: clamp(2rem, 6vw, 3.25rem); line-height: 1.3; margin: 10px 0 14px; }
+    .intro { font-size: 1.08rem; color: var(--muted); }
+    .toc, .tip {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin: 24px 0;
+    }
+    .toc strong { display: block; margin-bottom: 8px; }
+    .toc ul { margin: 0; padding-left: 22px; }
+    .toc li { margin: 3px 0; }
+    h2 {
+      font-size: 1.55rem;
+      margin: 38px 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    h3 { font-size: 1.13rem; margin: 22px 0 5px; color: #d8efff; }
+    p { margin: 8px 0 14px; }
+    .muted { color: var(--muted); }
+    .tower { padding: 3px 0 8px; border-bottom: 1px solid #ffffff12; }
+    .skill-list li, .tower-list li { margin: 7px 0; }
+    .cta {
+      margin: 34px 0;
+      padding: 24px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #172b47, #111a2c);
+      border: 1px solid #36506f;
+    }
+    .btn {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #79e0ff, #5ca8ff);
+      color: #07111f;
+      text-decoration: none;
+      font-weight: 800;
+    }
+    footer {
+      border-top: 1px solid #ffffff18;
+      margin-top: 42px;
+      padding: 22px 0 34px;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+  </style>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "深淵塔防攻略：10 種防禦塔配置、升級與技能運用指南",
+    "inLanguage": "zh-Hant",
+    "mainEntityOfPage": "https://alston-game.github.io/towerdefence/guides/towerdefence-guide.html",
+    "about": {
+      "@type": "VideoGame",
+      "name": "深淵塔防",
+      "applicationCategory": "Game"
+    }
+  }
+  </script>
+</head>
+
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="../platform/">深淵遊戲平台</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="crumb">
+    <a href="../platform/">平台首頁</a> ／
+    <a href="../">深淵塔防</a> ／
+    攻略指南
+  </div>
+
+  <article>
+    <div class="hero">
+      <div class="eyebrow">GAME GUIDE · TOWER DEFENSE</div>
+      <h1>深淵塔防攻略：10 種防禦塔配置、升級與技能運用指南</h1>
+      <p class="intro">
+        《深淵塔防》是一款免費線上塔防遊戲。
+        玩家需要配置不同功能的防禦塔、管理建造與升級資源，
+        並在適當時機使用主動技能，抵禦不斷來襲的敵軍。
+      </p>
+      <p class="muted">
+        本指南整理各防禦塔與技能的基本定位，提供配置思路；
+        實際效果仍應以遊戲內數值與戰場狀況為準。
+      </p>
+    </div>
+
+    <nav class="toc" aria-label="文章目錄">
+      <strong>本篇攻略</strong>
+      <ul>
+        <li><a href="#towers">十種防禦塔定位</a></li>
+        <li><a href="#strategy">防禦塔配置思路</a></li>
+        <li><a href="#skills">六種主動技能運用</a></li>
+        <li><a href="#growth">科技與深淵成長系統</a></li>
+        <li><a href="#faq">新手常見問題</a></li>
+      </ul>
+    </nav>
+
+    <section id="towers">
+      <h2>一、十種防禦塔定位</h2>
+
+      <div class="tower">
+        <h3>1. 精準箭塔</h3>
+        <p>距離越遠，傷害越高。可考慮放在能維持較長攻擊距離的位置，讓它充分發揮遠距離輸出特色。</p>
+      </div>
+
+      <div class="tower">
+        <h3>2. 重型砲塔</h3>
+        <p>擅長範圍傷害。當敵人容易聚集時，可用它補足群體輸出。</p>
+      </div>
+
+      <div class="tower">
+        <h3>3. 寒冰法塔</h3>
+        <p>能冰凍敵人，提供控場效果。搭配其他輸出塔，有助於爭取更多攻擊時間。</p>
+      </div>
+
+      <div class="tower">
+        <h3>4. 點金之塔</h3>
+        <p>戰鬥中持續生產金幣，定位偏向資源支援。越早規劃經濟布局，越有機會支援後續建造與升級。</p>
+      </div>
+
+      <div class="tower">
+        <h3>5. 特斯拉電塔</h3>
+        <p>閃電可彈跳並麻痺敵人，兼具多目標攻擊與控場特色。</p>
+      </div>
+
+      <div class="tower">
+        <h3>6. 震盪重錘</h3>
+        <p>造成範圍傷害並擊退敵人，可用來干擾敵群前進。</p>
+      </div>
+
+      <div class="tower">
+        <h3>7. 地獄之塔</h3>
+        <p>具有傷害遞增的單體型態，以及多條射線型態。可依敵人分布與戰況選擇合適型態。</p>
+      </div>
+
+      <div class="tower">
+        <h3>8. 建築工人小屋</h3>
+        <p>會自動修理射程內癱瘓的防禦塔，屬於維修支援型建築。</p>
+      </div>
+
+      <div class="tower">
+        <h3>9. 超能樞紐</h3>
+        <p>吸收能量，能量充滿後進入超能狀態，持續攻擊並強化友方防禦塔。</p>
+      </div>
+
+      <div class="tower">
+        <h3>10. 虛空奇點塔</h3>
+        <p>以黑洞造成多段範圍傷害並減緩敵人，是兼具範圍輸出與控場特色的防禦塔。</p>
+      </div>
+    </section>
+
+    <section id="strategy">
+      <h2>二、防禦塔配置與升級思路</h2>
+      <ol class="tower-list">
+        <li><strong>先建立基本火力：</strong>以穩定輸出為基礎，再依敵群狀況補上範圍攻擊或控場。</li>
+        <li><strong>善用控場搭配輸出：</strong>寒冰法塔、特斯拉電塔、震盪重錘與虛空奇點塔各有不同控場方式，可配合重型砲塔等輸出來源。</li>
+        <li><strong>兼顧資源發展：</strong>點金之塔能持續產生金幣，但仍要衡量當前防線壓力，避免只顧經濟而忽略防守。</li>
+        <li><strong>配置支援建築：</strong>建築工人小屋與超能樞紐能提供維修或強化效果，依防線布局安排位置。</li>
+        <li><strong>依波次調整：</strong>觀察敵人數量、聚集情況與防線弱點，再決定要補強單體輸出、範圍傷害或控場。</li>
+      </ol>
+
+      <div class="tip">
+        <strong>配置重點：</strong>
+        不要只追求單一防禦塔的高傷害。
+        輸出、範圍攻擊、控場、資源與支援之間的平衡，
+        才是長期防守的重要方向。
+      </div>
+    </section>
+
+    <section id="skills">
+      <h2>三、六種主動技能運用</h2>
+      <ul class="skill-list">
+        <li><strong>流星雨：</strong>召喚五顆流星造成範圍傷害。適合在敵群聚集時使用。</li>
+        <li><strong>暴風雪：</strong>冰凍所有敵人。當防線需要爭取喘息或集中火力時，可考慮施放。</li>
+        <li><strong>戰鼓激勵：</strong>使所有防禦塔攻速提升 100%。可在需要集中火力輸出的時段使用。</li>
+        <li><strong>大地障礙：</strong>召喚高生命值土牆阻擋敵人。可用於需要延緩敵人推進的情況。</li>
+        <li><strong>時空逆流：</strong>使敵人往反方向移動，可用來打亂敵人的推進節奏。</li>
+        <li><strong>目標標記：</strong>標記敵人，使其額外承受傷害，之後爆炸並擊退。可配合集中火力處理威脅目標。</li>
+      </ul>
+    </section>
+
+    <section id="growth">
+      <h2>四、科技與深淵成長系統</h2>
+      <p>
+        除了戰場上的防禦塔配置，《深淵塔防》也包含長期成長系統。
+        全局科技可強化擊殺金幣、防禦塔攻擊、主城生命值，
+        以及每波結束後的回血能力。
+      </p>
+      <p>
+        深淵矩陣、塔晉升、星核微粒與超能過載，
+        則提供進一步的成長方向。
+        建議先熟悉各項系統在遊戲中的實際效果，
+        再依自己的防守策略安排投入順序。
+      </p>
+      <p>
+        隨著挑戰推進，還需要面對深淵 BOSS。
+        面對高威脅敵人時，除了提升火力，
+        也要留意控場、支援與主動技能的搭配。
+      </p>
+    </section>
+
+    <section id="faq">
+      <h2>五、新手常見問題</h2>
+
+      <h3>《深淵塔防》需要下載或安裝嗎？</h3>
+      <p>不需要。這是免費線上塔防遊戲，可直接使用支援的瀏覽器開啟遊玩。</p>
+
+      <h3>新手應該先建造哪一種防禦塔？</h3>
+      <p>沒有適用所有局面的固定答案。可先建立基本輸出，再觀察敵人是否聚集、是否需要控場，以及資源是否足夠，逐步補上範圍攻擊與支援功能。</p>
+
+      <h3>主動技能應該什麼時候使用？</h3>
+      <p>可依技能特性選擇時機：敵群聚集時考慮範圍傷害，需要爭取時間時考慮冰凍或阻擋，需要集中輸出時考慮攻速強化或目標標記。</p>
+    </section>
+
+    <div class="cta">
+      <h2 style="border:0;margin:0 0 6px;padding:0">準備好迎戰下一波敵軍了嗎？</h2>
+      <p>立即進入《深淵塔防》，實際嘗試不同防禦塔配置與技能組合。</p>
+      <a class="btn" href="../">免費遊玩深淵塔防</a>
+    </div>
+  </article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="../platform/">返回深淵遊戲平台</a>　·　
+    <a href="../">進入深淵塔防</a>
+  </div>
+</footer>
+</body>
+</html>
