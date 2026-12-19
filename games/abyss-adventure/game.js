@@ -211,7 +211,6 @@ function drawTree(x, y, size) {
 
 function drawPlayer(x, y) {
   const data = currentClass || classData[selectedClass];
-
   const image = spriteImages[selectedClass];
 
   // 正式 Sprite Sheet 播放
@@ -222,7 +221,6 @@ function drawPlayer(x, y) {
     image.naturalHeight >= 512
   ) {
     const config = animationConfig[player.animation];
-
     const column = player.frame % config.frames;
     const row = directionRows[player.facing];
 
@@ -244,10 +242,19 @@ function drawPlayer(x, y) {
     return;
   }
 
-  // 尚未安裝正式素材時使用程式繪製
+  // 方向設定
+  const directions = {
+    up:    { x: 0, y: -1 },
+    down:  { x: 0, y: 1 },
+    left:  { x: -1, y: 0 },
+    right: { x: 1, y: 0 }
+  };
+
+  const dir = directions[player.facing] || directions.down;
+
   const bob = player.moving
     ? Math.sin(Date.now() / 90) * 2
-    : Math.sin(Date.now() / 400) * 1;
+    : Math.sin(Date.now() / 400);
 
   y += bob;
 
@@ -273,34 +280,89 @@ function drawPlayer(x, y) {
   ctx.arc(x, y - 17, 9, Math.PI, Math.PI * 2);
   ctx.fill();
 
-  // 職業武器
-  ctx.strokeStyle = data.weaponColor;
-  ctx.lineWidth = 3;
+  // 臉部方向
+  if (player.facing === "down") {
+    // 面向下方：顯示雙眼
+    ctx.fillStyle = "#30243e";
+    ctx.fillRect(x - 4, y - 12, 2, 2);
+    ctx.fillRect(x + 2, y - 12, 2, 2);
+  }
+
+  if (player.facing === "up") {
+    // 面向上方：以頭髮和後腦勺呈現
+    ctx.fillStyle = data.hairColor;
+    ctx.beginPath();
+    ctx.arc(x, y - 18, 8, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (player.facing === "left") {
+    ctx.fillStyle = "#30243e";
+    ctx.fillRect(x - 7, y - 14, 2, 3);
+  }
+
+  if (player.facing === "right") {
+    ctx.fillStyle = "#30243e";
+    ctx.fillRect(x + 5, y - 14, 2, 3);
+  }
+
+  // 職業武器：依面向旋轉
+  ctx.save();
+  ctx.translate(x, y);
+
+  const angle = Math.atan2(dir.y, dir.x);
+  ctx.rotate(angle);
 
   if (selectedClass === "warrior") {
+    // 長劍
+    ctx.strokeStyle = data.weaponColor;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(x + 9, y + 3);
-    ctx.lineTo(x + 19, y - 13);
+    ctx.moveTo(8, -5);
+    ctx.lineTo(23, -5);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#80613c";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(7, -9);
+    ctx.lineTo(7, -1);
     ctx.stroke();
   }
 
   if (selectedClass === "mage") {
+    // 魔法杖
+    ctx.strokeStyle = data.weaponColor;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(x + 12, y + 12);
-    ctx.lineTo(x + 12, y - 19);
+    ctx.moveTo(8, 0);
+    ctx.lineTo(24, 0);
     ctx.stroke();
 
     ctx.fillStyle = "#d6a5ff";
     ctx.beginPath();
-    ctx.arc(x + 12, y - 21, 5, 0, Math.PI * 2);
+    ctx.arc(25, 0, 5, 0, Math.PI * 2);
     ctx.fill();
   }
 
   if (selectedClass === "ranger") {
+    // 長弓
+    ctx.strokeStyle = data.weaponColor;
+    ctx.lineWidth = 2.5;
+
     ctx.beginPath();
-    ctx.arc(x + 12, y, 12, -Math.PI / 2, Math.PI / 2);
+    ctx.arc(12, 0, 12, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#e8d9b9";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(12, -12);
+    ctx.lineTo(12, 12);
     ctx.stroke();
   }
+
+  ctx.restore();
 }
 
 function drawJoystick() {
