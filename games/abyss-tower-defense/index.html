@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d1c">
+
+<title>深淵塔防｜免費線上策略塔防遊戲介紹與玩法</title>
+
+<meta name="description" content="認識深淵塔防！運用十種特色防禦塔、六種主動技能、全局科技與深淵矩陣，打造強大防線，挑戰一波又一波的敵軍與深淵首領。">
+
+<link rel="canonical" href="https://alston-game.github.io/towerdefence/games/abyss-tower-defense/">
+
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:site_name" content="深淵遊戲平台">
+<meta property="og:title" content="深淵塔防｜免費線上策略塔防遊戲">
+<meta property="og:description" content="十種特色防禦塔、六種主動技能與深淵成長系統，組合防線迎戰強敵！">
+<meta property="og:url" content="https://alston-game.github.io/towerdefence/games/abyss-tower-defense/">
+<meta property="og:image" content="https://alston-game.github.io/towerdefence/og-cover.jpg">
+
+<meta name="twitter:card" content="summary_large_image">
+
+<style>
+:root {
+  --bg:#080d1c;
+  --panel:#111a2e;
+  --panel2:#17233c;
+  --text:#edf3ff;
+  --muted:#a5b4cf;
+  --blue:#60a5fa;
+  --cyan:#67e8f9;
+  --line:#293852;
+}
+
+* { box-sizing:border-box; }
+
+html { scroll-behavior:smooth; }
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,"Noto Sans TC",sans-serif;
+  line-height:1.8;
+}
+
+a {
+  color:inherit;
+  text-decoration:none;
+}
+
+.wrap {
+  width:min(1080px,92%);
+  margin:auto;
+}
+
+header {
+  background:#080d1cf2;
+  border-bottom:1px solid var(--line);
+  position:sticky;
+  top:0;
+  z-index:10;
+}
+
+.nav {
+  min-height:66px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+}
+
+.logo {
+  font-weight:900;
+  font-size:19px;
+}
+
+.logo span { color:var(--blue); }
+
+.nav-links {
+  display:flex;
+  gap:18px;
+  color:var(--muted);
+  font-size:13px;
+}
+
+.nav-links a:hover { color:white; }
+
+.hero {
+  padding:75px 0 65px;
+  text-align:center;
+  background:
+    radial-gradient(ellipse at 50% 35%,#1e40af65,transparent 60%),
+    radial-gradient(ellipse at 80% 10%,#0891b240,transparent 50%),
+    linear-gradient(145deg,#101d36,#080d1c 75%);
+}
+
+.eyebrow {
+  color:#93c5fd;
+  font-size:13px;
+  font-weight:bold;
+  letter-spacing:3px;
+}
+
+.hero-icon {
+  font-size:90px;
+  margin:12px 0;
+  filter:drop-shadow(0 0 25px #3b82f6);
+}
+
+h1 {
+  font-size:clamp(34px,7vw,58px);
+  line-height:1.2;
+  margin:10px 0;
+}
+
+.hero p {
+  max-width:720px;
+  margin:15px auto;
+  color:var(--muted);
+}
+
+.tags {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:8px;
+  margin:22px 0;
+}
+
+.tag {
+  padding:4px 13px;
+  border-radius:30px;
+  border:1px solid #31547c;
+  background:#1e3a5f;
+  color:#bfdbfe;
+  font-size:12px;
+}
+
+.btn {
+  display:inline-block;
+  padding:12px 23px;
+  border-radius:10px;
+  background:#2563eb;
+  color:white;
+  font-weight:bold;
+  margin:7px;
+  transition:background .2s,transform .2s;
+}
+
+.btn:hover {
+  background:#1d4ed8;
+  transform:translateY(-2px);
+}
+
+.btn.secondary {
+  background:#263750;
+  border:1px solid #405577;
+}
+
+.btn.secondary:hover { background:#354b6d; }
+
+section { padding:48px 0; }
+
+.section-title {
+  text-align:center;
+  margin-bottom:28px;
+}
+
+.section-title h2 {
+  font-size:29px;
+  margin:0 0 5px;
+}
+
+.section-title p {
+  color:var(--muted);
+  margin:0;
+  font-size:14px;
+}
+
+.intro {
+  max-width:850px;
+  margin:auto;
+  color:var(--muted);
+}
+
+.feature-grid {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:15px;
+  margin-top:28px;
+}
+
+.feature {
+  padding:22px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:14px;
+}
+
+.feature-icon {
+  font-size:32px;
+}
+
+.feature h3 {
+  margin:8px 0 5px;
+}
+
+.feature p {
+  margin:0;
+  color:var(--muted);
+  font-size:13px;
+}
+
+.tower-grid {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:13px;
+}
+
+.tower {
+  padding:17px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+}
+
+.tower h3 {
+  margin:0 0 5px;
+  font-size:17px;
+}
+
+.tower p {
+  color:var(--muted);
+  font-size:13px;
+  margin:0;
+}
+
+.number {
+  display:inline-grid;
+  place-items:center;
+  width:27px;
+  height:27px;
+  margin-right:7px;
+  border-radius:8px;
+  background:#1e3a5f;
+  color:#93c5fd;
+  font-size:13px;
+}
+
+.skill-grid {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:13px;
+}
+
+.skill {
+  padding:18px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:linear-gradient(145deg,#17233c,#111a2e);
+}
+
+.skill h3 { margin:0 0 5px; }
+
+.skill p {
+  color:var(--muted);
+  font-size:13px;
+  margin:0;
+}
+
+.growth {
+  padding:28px;
+  background:linear-gradient(120deg,#172554,#111a2e);
+  border:1px solid #30466a;
+  border-radius:16px;
+}
+
+.growth ul {
+  color:var(--muted);
+  padding-left:22px;
+}
+
+.faq {
+  max-width:850px;
+  margin:auto;
+}
+
+.faq-item {
+  padding:17px 0;
+  border-bottom:1px solid var(--line);
+}
+
+.faq-item h3 {
+  font-size:16px;
+  margin:0 0 5px;
+}
+
+.faq-item p {
+  color:var(--muted);
+  font-size:14px;
+  margin:0;
+}
+
+.cta {
+  text-align:center;
+  padding:45px 20px;
+  border-radius:18px;
+  border:1px solid #35517b;
+  background:
+    radial-gradient(ellipse at top,#1e40af55,transparent 70%),
+    #111a2e;
+}
+
+.cta h2 {
+  font-size:28px;
+  margin:0 0 8px;
+}
+
+.cta p {
+  color:var(--muted);
+}
+
+footer {
+  margin-top:45px;
+  border-top:1px solid var(--line);
+  padding:25px 0;
+  color:var(--muted);
+  font-size:13px;
+}
+
+footer a { color:#93c5fd; }
+
+@media(max-width:700px) {
+  .nav-links { gap:10px; font-size:11px; }
+  .feature-grid,.skill-grid { grid-template-columns:1fr 1fr; }
+  .hero { padding:55px 0 45px; }
+}
+
+@media(max-width:480px) {
+  .nav-links a:nth-child(2) { display:none; }
+  .feature-grid,.skill-grid,.tower-grid {
+    grid-template-columns:1fr;
+  }
+  .hero-icon { font-size:70px; }
+  section { padding:35px 0; }
+}
+</style>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "深淵塔防",
+  "description": "免費線上策略塔防遊戲，運用特色防禦塔、主動技能與成長系統抵禦敵軍。",
+  "genre": ["Tower Defense", "Strategy"],
+  "gamePlatform": "Web Browser",
+  "applicationCategory": "Game",
+  "url": "https://alston-game.github.io/towerdefence/"
+}
+</script>
+
+</head>
+
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="../../platform/">
+      深淵<span>遊戲平台</span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="../../platform/">平台首頁</a>
+      <a href="#towers">防禦塔</a>
+      <a href="#skills">主動技能</a>
+      <a href="#faq">常見問題</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="hero">
+    <div class="wrap">
+
+      <div class="eyebrow">ABYSS TOWER DEFENSE</div>
+
+      <div class="hero-icon">🏰</div>
+
+      <h1>深淵塔防</h1>
+
+      <p>
+        建造強大的防禦塔，運用多樣化主動技能，
+        升級全局科技與深淵力量，
+        在無盡敵潮中守住你的最後防線。
+      </p>
+
+      <div class="tags">
+        <span class="tag">策略</span>
+        <span class="tag">塔防</span>
+        <span class="tag">免費遊玩</span>
+        <span class="tag">瀏覽器遊戲</span>
+      </div>
+
+      <a class="btn" href="../../">
+        ⚔️ 立即開始遊玩
+      </a>
+
+      <a class="btn secondary" href="../../platform/">
+        返回遊戲平台
+      </a>
+
+    </div>
+  </section>
+
+
+  <section>
+    <div class="wrap">
+
+      <div class="section-title">
+        <h2>遊戲介紹</h2>
+        <p>規劃防線、善用資源，迎戰逐漸強大的敵軍。</p>
+      </div>
+
+      <div class="intro">
+        <p>
+          《深淵塔防》是一款免費線上策略塔防遊戲。
+          玩家需要在戰場上配置不同功能的防禦塔，
+          依照敵軍特性調整攻擊、控場與支援組合，
+          並運用主動技能扭轉戰局。
+        </p>
+
+        <p>
+          隨著戰鬥推進，你可以累積資源、強化全局科技、
+          解鎖深淵矩陣並晉升防禦塔，
+          逐步建立更強大的防禦體系。
+          面對更具威脅的敵軍與深淵首領，
+          每一次配置與升級選擇都可能影響戰局。
+        </p>
+      </div>
+
+      <div class="feature-grid">
+
+        <article class="feature">
+          <div class="feature-icon">🏰</div>
+          <h3>十種特色防禦塔</h3>
+          <p>從精準遠程攻擊到範圍控場，打造不同戰術組合。</p>
+        </article>
+
+        <article class="feature">
+          <div class="feature-icon">⚡</div>
+          <h3>六種主動技能</h3>
+          <p>使用流星雨、暴風雪等技能，在關鍵時刻改變戰局。</p>
+        </article>
+
+        <article class="feature">
+          <div class="feature-icon">🔮</div>
+          <h3>深淵成長系統</h3>
+          <p>升級全局科技、深淵矩陣與防禦塔，持續強化戰力。</p>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+
+  <section id="towers">
+    <div class="wrap">
+
+      <div class="section-title">
+        <h2>十種特色防禦塔</h2>
+        <p>了解每種防禦塔的定位，組合出適合戰場的防線。</p>
+      </div>
+
+      <div class="tower-grid">
+
+        <article class="tower">
+          <h3><span class="number">01</span>精準箭塔</h3>
+          <p>遠程精準攻擊，距離越遠，造成的傷害越高。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">02</span>重型砲塔</h3>
+          <p>利用強力砲擊造成範圍傷害，適合應付密集敵軍。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">03</span>寒冰法塔</h3>
+          <p>以冰凍效果限制敵人行動，為其他防禦塔爭取攻擊時間。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">04</span>點金之塔</h3>
+          <p>在戰鬥中持續生產金幣，幫助玩家累積建造與升級資源。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">05</span>特斯拉電塔</h3>
+          <p>釋放可彈跳的閃電，並能麻痺敵人，提供額外控場能力。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">06</span>震盪重錘</h3>
+          <p>造成範圍傷害並擊退敵人，干擾敵軍前進。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">07</span>地獄之塔</h3>
+          <p>具有傷害遞增的單體攻擊型態，以及多條射線的攻擊型態。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">08</span>建築工人小屋</h3>
+          <p>自動修理射程內癱瘓的防禦塔，協助維持防線。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">09</span>超能樞紐</h3>
+          <p>吸收能量，滿能量後進入超能狀態，持續攻擊並強化友方防禦塔。</p>
+        </article>
+
+        <article class="tower">
+          <h3><span class="number">10</span>虛空奇點塔</h3>
+          <p>利用黑洞造成多段範圍傷害，並減緩敵人移動。</p>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+
+  <section id="skills">
+    <div class="wrap">
+
+      <div class="section-title">
+        <h2>六種主動技能</h2>
+        <p>掌握技能使用時機，在危急時刻扭轉戰局。</p>
+      </div>
+
+      <div class="skill-grid">
+
+        <article class="skill">
+          <h3>☄️ 流星雨</h3>
+          <p>召喚五顆流星，對敵人造成範圍傷害。</p>
+        </article>
+
+        <article class="skill">
+          <h3>❄️ 暴風雪</h3>
+          <p>冰凍所有敵人，暫時限制敵軍行動。</p>
+        </article>
+
+        <article class="skill">
+          <h3>🥁 戰鼓激勵</h3>
+          <p>提升所有防禦塔的攻擊速度 100%。</p>
+        </article>
+
+        <article class="skill">
+          <h3>🪨 大地障礙</h3>
+          <p>召喚具有高生命值的土牆，阻擋敵人前進。</p>
+        </article>
+
+        <article class="skill">
+          <h3>⏳ 時空逆流</h3>
+          <p>使敵人往反方向移動，爭取更多防守時間。</p>
+        </article>
+
+        <article class="skill">
+          <h3>🎯 目標標記</h3>
+          <p>標記敵人使其額外承受傷害，之後爆炸並擊退敵人。</p>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+
+  <section>
+    <div class="wrap">
+
+      <div class="section-title">
+        <h2>深淵成長系統</h2>
+        <p>不只強化單座防禦塔，也能逐步提升整體戰力。</p>
+      </div>
+
+      <div class="growth">
+        <ul>
+          <li><strong>全局科技：</strong>提升擊殺金幣、防禦塔攻擊、主城生命值與每波結束回血能力。</li>
+          <li><strong>深淵矩陣：</strong>解鎖額外的長期成長與強化能力。</li>
+          <li><strong>塔晉升：</strong>進一步強化防禦塔的能力。</li>
+          <li><strong>星核微粒：</strong>參與深淵成長系統的強化。</li>
+          <li><strong>超能過載：</strong>進一步運用超能相關強化。</li>
+          <li><strong>深淵首領：</strong>迎戰更具威脅的強大敵人。</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+
+  <section id="faq">
+    <div class="wrap">
+
+      <div class="section-title">
+        <h2>常見問題</h2>
+        <p>開始遊玩前，你可能想知道的事。</p>
+      </div>
+
+      <div class="faq">
+
+        <article class="faq-item">
+          <h3>Q1：深淵塔防需要下載嗎？</h3>
+          <p>不需要。這是一款瀏覽器遊戲，開啟遊戲網頁即可開始遊玩。</p>
+        </article>
+
+        <article class="faq-item">
+          <h3>Q2：深淵塔防是免費遊戲嗎？</h3>
+          <p>是的，目前可以免費進入遊戲並體驗塔防玩法。</p>
+        </article>
+
+        <article class="faq-item">
+          <h3>Q3：遊戲有哪些防禦塔？</h3>
+          <p>目前有十種特色防禦塔，包括精準箭塔、重型砲塔、寒冰法塔、點金之塔、特斯拉電塔與虛空奇點塔等。</p>
+        </article>
+
+        <article class="faq-item">
+          <h3>Q4：遊戲有哪些主動技能？</h3>
+          <p>目前有流星雨、暴風雪、戰鼓激勵、大地障礙、時空逆流與目標標記六種主動技能。</p>
+        </article>
+
+        <article class="faq-item">
+          <h3>Q5：可以從哪裡開始遊玩？</h3>
+          <p>點擊本頁上方或下方的「立即開始遊玩」，即可進入《深淵塔防》遊戲本體。</p>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+
+  <section>
+    <div class="wrap">
+
+      <div class="cta">
+        <div class="eyebrow">YOUR DEFENSE STARTS NOW</div>
+        <h2>準備好迎戰深淵了嗎？</h2>
+        <p>配置防禦塔、運用技能，建立你的最強防線。</p>
+
+        <a class="btn" href="../../">
+          ⚔️ 立即遊玩深淵塔防
+        </a>
+
+        <a class="btn secondary" href="../../platform/">
+          返回深淵遊戲平台
+        </a>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <strong>深淵遊戲平台</strong>
+    <p>探索更多免費線上遊戲。</p>
+    <a href="../../platform/">平台首頁</a>　
+    <a href="../../">深淵塔防</a>　
+    <a href="../../guides/towerdefence-guide.html">遊戲攻略</a>
+    <p>© 2026 深淵遊戲平台</p>
+  </div>
+</footer>
+
+</body>
+</html>
