@@ -7,6 +7,7 @@
 <title>深淵遊戲平台｜免費線上遊戲入口</title>
 <meta name="description" content="歡迎來到深淵遊戲平台，探索免費線上遊戲。立即遊玩深淵塔防，未來將推出更多不同類型的遊戲。">
 <link rel="canonical" href="https://alston-game.github.io/towerdefence/platform/">
+
 <style>
 :root {
   --bg:#080d1c;
@@ -27,6 +28,7 @@ body {
 }
 a { color:inherit; text-decoration:none; }
 .wrap { width:min(1080px,92%); margin:auto; }
+
 header {
   border-bottom:1px solid var(--line);
   background:#080d1cf2;
@@ -43,101 +45,196 @@ header {
 }
 .logo { font-weight:900; font-size:19px; }
 .logo span { color:var(--blue); }
-.nav-links { display:flex; gap:18px; font-size:14px; color:var(--muted); }
+.nav-links {
+  display:flex;
+  gap:18px;
+  font-size:14px;
+  color:var(--muted);
+}
 .nav-links a:hover { color:white; }
+
 .hero {
   padding:65px 0 48px;
   background:
     radial-gradient(ellipse at 80% 20%,#1e3a6b80,transparent 55%),
     linear-gradient(135deg,#101d36,#080d1c 70%);
 }
-.eyebrow { color:#93c5fd; font-size:13px; font-weight:bold; letter-spacing:2px; }
-h1 { font-size:clamp(32px,6vw,54px); line-height:1.2; margin:12px 0; }
+.eyebrow {
+  color:#93c5fd;
+  font-size:13px;
+  font-weight:bold;
+  letter-spacing:2px;
+}
+h1 {
+  font-size:clamp(32px,6vw,54px);
+  line-height:1.2;
+  margin:12px 0;
+}
 .hero p { color:var(--muted); max-width:650px; }
+
 .search {
-  display:flex; gap:10px; max-width:580px; margin-top:25px;
+  display:flex;
+  gap:10px;
+  max-width:580px;
+  margin-top:25px;
 }
 input {
-  min-width:0; flex:1; padding:13px 15px;
-  border:1px solid var(--line); border-radius:10px;
-  background:#111a2e; color:white; font-size:15px;
+  min-width:0;
+  flex:1;
+  padding:13px 15px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:#111a2e;
+  color:white;
+  font-size:15px;
 }
 input:focus { outline:2px solid var(--blue); }
+
 section { padding:35px 0; }
 .section-head {
-  display:flex; justify-content:space-between;
-  align-items:end; gap:12px; margin-bottom:18px;
+  display:flex;
+  justify-content:space-between;
+  align-items:end;
+  gap:12px;
+  margin-bottom:18px;
 }
 h2 { font-size:24px; margin:0; }
 .sub { color:var(--muted); font-size:13px; margin:3px 0 0; }
+
 .featured {
-  display:grid; grid-template-columns:1.2fr 1fr;
+  display:grid;
+  grid-template-columns:1.2fr 1fr;
   background:linear-gradient(120deg,#172d50,#111a2e);
-  border:1px solid #35517b; border-radius:18px;
+  border:1px solid #35517b;
+  border-radius:18px;
   overflow:hidden;
 }
 .feature-art {
-  min-height:230px; display:grid; place-items:center;
+  min-height:230px;
+  display:grid;
+  place-items:center;
   background:
     radial-gradient(circle at center,#2563eb70,transparent 60%),
     linear-gradient(135deg,#172554,#0b1224);
   font-size:75px;
 }
 .feature-info { padding:25px; }
-.tags { display:flex; flex-wrap:wrap; gap:7px; margin:12px 0; }
+
+.tags {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin:12px 0;
+}
 .tag {
-  font-size:12px; color:#bfdbfe; background:#1e3a5f;
-  border:1px solid #31547c; padding:3px 10px;
+  font-size:12px;
+  color:#bfdbfe;
+  background:#1e3a5f;
+  border:1px solid #31547c;
+  padding:3px 10px;
   border-radius:30px;
 }
 .btn {
-  display:inline-block; padding:10px 17px;
-  border-radius:9px; background:#2563eb;
-  color:white; font-weight:bold; margin-top:10px;
+  display:inline-block;
+  padding:10px 17px;
+  border-radius:9px;
+  background:#2563eb;
+  color:white;
+  font-weight:bold;
+  margin-top:10px;
 }
 .btn:hover { background:#1d4ed8; }
 .btn.secondary { background:#263750; }
-.filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
-.filter {
-  border:1px solid var(--line); color:var(--muted);
-  background:var(--panel); padding:7px 14px;
-  border-radius:30px; cursor:pointer; font-size:13px;
+
+.filters {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:18px;
 }
-.filter.active { background:#1d4ed8; color:white; border-color:#3b82f6; }
+.filter {
+  border:1px solid var(--line);
+  color:var(--muted);
+  background:var(--panel);
+  padding:7px 14px;
+  border-radius:30px;
+  cursor:pointer;
+  font-size:13px;
+}
+.filter.active {
+  background:#1d4ed8;
+  color:white;
+  border-color:#3b82f6;
+}
+.filter:focus-visible {
+  outline:2px solid var(--blue);
+  outline-offset:3px;
+}
+
 .grid {
-  display:grid; grid-template-columns:repeat(3,1fr); gap:15px;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:15px;
 }
 .card {
-  background:var(--panel); border:1px solid var(--line);
-  border-radius:14px; overflow:hidden;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:14px;
+  overflow:hidden;
+  transition:transform .2s,border-color .2s;
+}
+.card.playable:hover {
+  transform:translateY(-3px);
+  border-color:#60a5fa;
 }
 .card-art {
-  height:125px; display:grid; place-items:center;
-  font-size:45px; background:linear-gradient(135deg,#172554,#243b60);
+  height:125px;
+  display:grid;
+  place-items:center;
+  font-size:45px;
+  background:linear-gradient(135deg,#172554,#243b60);
 }
 .card-body { padding:16px; }
 .card h3 { margin:0 0 5px; font-size:18px; }
 .card p { margin:0; color:var(--muted); font-size:13px; }
-.status { color:#86efac; font-size:12px; margin-top:10px; }
+
+.status {
+  color:#86efac;
+  font-size:12px;
+  margin-top:10px;
+}
 .status.soon { color:#fcd34d; }
+
 .empty {
-  display:none; color:var(--muted); padding:25px;
-  text-align:center; border:1px dashed var(--line);
+  display:none;
+  color:var(--muted);
+  padding:25px;
+  text-align:center;
+  border:1px dashed var(--line);
   border-radius:12px;
 }
+
 .member {
   background:linear-gradient(120deg,#172554,#111a2e);
-  border:1px solid #30466a; border-radius:16px;
-  padding:25px; display:grid;
-  grid-template-columns:1fr 1fr; gap:20px;
+  border:1px solid #30466a;
+  border-radius:16px;
+  padding:25px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:20px;
 }
 .member ul { color:var(--muted); padding-left:20px; }
 .member-note { color:#fcd34d; font-size:12px; }
+
 footer {
-  border-top:1px solid var(--line); margin-top:35px;
-  padding:25px 0; color:var(--muted); font-size:13px;
+  border-top:1px solid var(--line);
+  margin-top:35px;
+  padding:25px 0;
+  color:var(--muted);
+  font-size:13px;
 }
 footer a { color:#93c5fd; }
+
 @media(max-width:700px) {
   .nav-links { gap:10px; font-size:12px; }
   .featured,.member { grid-template-columns:1fr; }
@@ -152,6 +249,7 @@ footer a { color:#93c5fd; }
 }
 </style>
 </head>
+
 <body>
 
 <header>
@@ -166,13 +264,19 @@ footer a { color:#93c5fd; }
 </header>
 
 <main>
+
   <div class="hero">
     <div class="wrap">
       <div class="eyebrow">ABYSS GAME PLATFORM</div>
       <h1>探索你的下一場<br>遊戲冒險。</h1>
       <p>從策略塔防到各種不同類型的遊戲，在深淵遊戲平台找到你喜歡的挑戰。免下載，直接開始遊玩。</p>
       <div class="search">
-        <input id="gameSearch" type="search" placeholder="搜尋遊戲名稱或類型..." aria-label="搜尋遊戲">
+        <input
+          id="gameSearch"
+          type="search"
+          placeholder="搜尋遊戲名稱或類型..."
+          aria-label="搜尋遊戲"
+        >
       </div>
     </div>
   </div>
@@ -184,17 +288,20 @@ footer a { color:#93c5fd; }
         <p class="sub">目前已開放遊玩的遊戲</p>
       </div>
     </div>
+
     <article class="featured">
       <div class="feature-art">🏰</div>
       <div class="feature-info">
         <div class="eyebrow">第一款正式遊戲</div>
         <h2>深淵塔防</h2>
         <p>建造防禦塔、搭配主動技能、升級全局科技，抵禦一波又一波的敵軍，挑戰深淵首領。</p>
+
         <div class="tags">
           <span class="tag">策略</span>
           <span class="tag">塔防</span>
           <span class="tag">免費遊玩</span>
         </div>
+
         <a class="btn" href="../">立即遊玩 →</a>
         <a class="btn secondary" href="../guides/towerdefence-guide.html">查看攻略</a>
       </div>
@@ -211,65 +318,19 @@ footer a { color:#93c5fd; }
     </div>
 
     <div class="filters">
-      <button class="filter active" data-category="all">全部遊戲</button>
-      <button class="filter" data-category="strategy">策略</button>
-      <button class="filter" data-category="tower">塔防</button>
-      <button class="filter" data-category="action">動作</button>
-      <button class="filter" data-category="casual">休閒</button>
+      <button class="filter active" data-category="all" aria-pressed="true">全部遊戲</button>
+      <button class="filter" data-category="strategy" aria-pressed="false">策略</button>
+      <button class="filter" data-category="tower" aria-pressed="false">塔防</button>
+      <button class="filter" data-category="action" aria-pressed="false">動作</button>
+      <button class="filter" data-category="casual" aria-pressed="false">休閒</button>
     </div>
 
-    <div class="grid" id="gameGrid">
-      <article class="card game-card"
-        data-name="深淵塔防"
-        data-category="strategy tower">
-        <a href="../">
-          <div class="card-art">🏰</div>
-          <div class="card-body">
-            <h3>深淵塔防</h3>
-            <p>配置防禦塔與技能，守住你的最後防線。</p>
-            <div class="tags">
-              <span class="tag">策略</span>
-              <span class="tag">塔防</span>
-            </div>
-            <div class="status">● 現正開放遊玩</div>
-          </div>
-        </a>
-      </article>
+    <!-- 遊戲卡片由下方 games 資料自動產生 -->
+    <div class="grid" id="gameGrid"></div>
 
-      <article class="card game-card"
-        data-name="更多策略遊戲"
-        data-category="strategy">
-        <div class="card-art">♟️</div>
-        <div class="card-body">
-          <h3>更多策略遊戲</h3>
-          <p>未來將推出更多策略與戰術挑戰。</p>
-          <div class="status soon">即將推出</div>
-        </div>
-      </article>
-
-      <article class="card game-card"
-        data-name="動作冒險遊戲"
-        data-category="action">
-        <div class="card-art">⚔️</div>
-        <div class="card-body">
-          <h3>動作冒險遊戲</h3>
-          <p>探索不同世界，迎戰未知的敵人。</p>
-          <div class="status soon">即將推出</div>
-        </div>
-      </article>
-
-      <article class="card game-card"
-        data-name="休閒益智遊戲"
-        data-category="casual">
-        <div class="card-art">🧩</div>
-        <div class="card-body">
-          <h3>休閒益智遊戲</h3>
-          <p>隨時開始，享受輕鬆有趣的挑戰。</p>
-          <div class="status soon">即將推出</div>
-        </div>
-      </article>
+    <div class="empty" id="emptyMessage" role="status">
+      找不到符合條件的遊戲，試試其他關鍵字或分類。
     </div>
-    <div class="empty" id="emptyMessage">找不到符合條件的遊戲，試試其他關鍵字或分類。</div>
   </section>
 
   <section class="wrap" id="member">
@@ -280,6 +341,7 @@ footer a { color:#93c5fd; }
         <p class="sub">平台會員系統正在規劃中。未來登入後，可以在不同遊戲之間延續你的遊戲紀錄。</p>
         <p class="member-note">目前尚未開放平台共用登入功能。</p>
       </div>
+
       <div>
         <ul>
           <li>共用會員帳號與玩家資料</li>
@@ -290,6 +352,7 @@ footer a { color:#93c5fd; }
       </div>
     </div>
   </section>
+
 </main>
 
 <footer>
@@ -303,44 +366,251 @@ footer a { color:#93c5fd; }
 </footer>
 
 <script>
-const searchInput = document.getElementById('gameSearch');
-const cards = [...document.querySelectorAll('.game-card')];
-const filters = [...document.querySelectorAll('.filter')];
-const emptyMessage = document.getElementById('emptyMessage');
-const gameCount = document.getElementById('gameCount');
-let activeCategory = 'all';
+/*
+  ==========================================
+  深淵遊戲平台：遊戲資料庫
+  ==========================================
 
-function filterGames() {
-  const keyword = searchInput.value.trim().toLowerCase();
-  let visible = 0;
+  未來新增遊戲時，主要在這裡新增一筆資料即可。
 
-  cards.forEach(card => {
-    const name = card.dataset.name.toLowerCase();
-    const category = card.dataset.category.split(' ');
-    const matchesKeyword = name.includes(keyword);
-    const matchesCategory =
-      activeCategory === 'all' ||
-      category.includes(activeCategory);
-    const show = matchesKeyword && matchesCategory;
+  欄位說明：
+  id         唯一識別碼
+  name       遊戲名稱
+  description 遊戲簡介
+  categories 分類，可填多個
+  categoryLabels 分類顯示名稱
+  icon       卡片圖示
+  url        遊戲網址
+  status     available 或 coming
+*/
 
-    card.style.display = show ? '' : 'none';
-    if (show) visible++;
+const games = [
+
+  {
+    id: "abyss-tower-defense",
+    name: "深淵塔防",
+    description: "配置防禦塔與技能，守住你的最後防線。",
+    categories: ["strategy", "tower"],
+    categoryLabels: ["策略", "塔防"],
+    icon: "🏰",
+    url: "../",
+    status: "available"
+  },
+
+  {
+    id: "more-strategy",
+    name: "更多策略遊戲",
+    description: "未來將推出更多策略與戰術挑戰。",
+    categories: ["strategy"],
+    categoryLabels: ["策略"],
+    icon: "♟️",
+    url: "",
+    status: "coming"
+  },
+
+  {
+    id: "action-adventure",
+    name: "動作冒險遊戲",
+    description: "探索不同世界，迎戰未知的敵人。",
+    categories: ["action"],
+    categoryLabels: ["動作"],
+    icon: "⚔️",
+    url: "",
+    status: "coming"
+  },
+
+  {
+    id: "casual-puzzle",
+    name: "休閒益智遊戲",
+    description: "隨時開始，享受輕鬆有趣的挑戰。",
+    categories: ["casual"],
+    categoryLabels: ["休閒"],
+    icon: "🧩",
+    url: "",
+    status: "coming"
+  }
+
+];
+
+/* ==========================================
+   遊戲目錄顯示系統
+========================================== */
+
+const searchInput = document.getElementById("gameSearch");
+const gameGrid = document.getElementById("gameGrid");
+const filters = [...document.querySelectorAll(".filter")];
+const emptyMessage = document.getElementById("emptyMessage");
+const gameCount = document.getElementById("gameCount");
+
+let activeCategory = "all";
+
+const categoryNames = {
+  strategy: "策略",
+  tower: "塔防",
+  action: "動作",
+  casual: "休閒"
+};
+
+function createGameCard(game) {
+
+  const isAvailable = game.status === "available";
+
+  const card = document.createElement("article");
+  card.className = "card game-card";
+
+  if (isAvailable) {
+    card.classList.add("playable");
+  }
+
+  card.dataset.gameId = game.id;
+
+  const content = document.createElement("div");
+
+  const art = document.createElement("div");
+  art.className = "card-art";
+  art.textContent = game.icon;
+
+  const body = document.createElement("div");
+  body.className = "card-body";
+
+  const title = document.createElement("h3");
+  title.textContent = game.name;
+
+  const description = document.createElement("p");
+  description.textContent = game.description;
+
+  const tags = document.createElement("div");
+  tags.className = "tags";
+
+  game.categoryLabels.forEach(label => {
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = label;
+    tags.appendChild(tag);
   });
 
-  emptyMessage.style.display = visible ? 'none' : 'block';
-  gameCount.textContent = visible + ' 個項目';
+  const status = document.createElement("div");
+
+  if (isAvailable) {
+    status.className = "status";
+    status.textContent = "● 現正開放遊玩";
+  } else {
+    status.className = "status soon";
+    status.textContent = "● 即將推出";
+  }
+
+  body.appendChild(title);
+  body.appendChild(description);
+  body.appendChild(tags);
+  body.appendChild(status);
+
+  content.appendChild(art);
+  content.appendChild(body);
+
+  // 已開放遊戲才提供可點擊的遊戲連結
+  if (isAvailable && game.url) {
+    const link = document.createElement("a");
+    link.href = game.url;
+    link.setAttribute("aria-label", "遊玩 " + game.name);
+    link.appendChild(content);
+    card.appendChild(link);
+  } else {
+    card.appendChild(content);
+  }
+
+  return card;
 }
 
-searchInput.addEventListener('input', filterGames);
+/* 建立全部遊戲卡片 */
+function renderGames() {
 
+  gameGrid.innerHTML = "";
+
+  games.forEach(game => {
+    gameGrid.appendChild(createGameCard(game));
+  });
+
+  filterGames();
+}
+
+/* 搜尋及分類篩選 */
+function filterGames() {
+
+  const keyword = searchInput.value.trim().toLowerCase();
+
+  let visible = 0;
+  let availableVisible = 0;
+
+  const cards = [...gameGrid.querySelectorAll(".game-card")];
+
+  cards.forEach(card => {
+
+    const game = games.find(
+      item => item.id === card.dataset.gameId
+    );
+
+    if (!game) return;
+
+    const searchableText = [
+      game.name,
+      game.description,
+      ...game.categories.map(category => categoryNames[category] || category),
+      ...game.categoryLabels
+    ].join(" ").toLowerCase();
+
+    const matchesKeyword = searchableText.includes(keyword);
+
+    const matchesCategory =
+      activeCategory === "all" ||
+      game.categories.includes(activeCategory);
+
+    const show = matchesKeyword && matchesCategory;
+
+    card.style.display = show ? "" : "none";
+
+    if (show) {
+      visible++;
+
+      if (game.status === "available") {
+        availableVisible++;
+      }
+    }
+  });
+
+  emptyMessage.style.display = visible ? "none" : "block";
+
+  gameCount.textContent =
+    "顯示 " + visible + " 個項目 · " +
+    availableVisible + " 款已開放";
+}
+
+/* 搜尋事件 */
+searchInput.addEventListener("input", filterGames);
+
+/* 分類按鈕事件 */
 filters.forEach(button => {
-  button.addEventListener('click', () => {
-    filters.forEach(item => item.classList.remove('active'));
-    button.classList.add('active');
+
+  button.addEventListener("click", () => {
+
+    filters.forEach(item => {
+      item.classList.remove("active");
+      item.setAttribute("aria-pressed", "false");
+    });
+
+    button.classList.add("active");
+    button.setAttribute("aria-pressed", "true");
+
     activeCategory = button.dataset.category;
+
     filterGames();
   });
+
 });
+
+/* 初始化遊戲目錄 */
+renderGames();
+
 </script>
+
 </body>
 </html>
