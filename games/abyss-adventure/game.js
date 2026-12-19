@@ -209,6 +209,92 @@ function drawTree(x, y, size) {
   ctx.fill();
 }
 
+function drawWarriorSword(x, y, facing, layer = "front") {
+  const anchors = {
+    up:    { x: 11, y: -17, angle: -Math.PI / 2 },
+    right: { x: 13, y: -9, angle: 0 },
+    down:  { x: -11, y: -9, angle: Math.PI / 2 },
+    left:  { x: -13, y: -9, angle: Math.PI }
+  };
+
+  const hand = anchors[facing] || anchors.down;
+
+  ctx.save();
+  ctx.translate(x + hand.x, y + hand.y);
+  ctx.rotate(hand.angle);
+
+  // 劍柄：深色包覆與金屬末端
+  ctx.fillStyle = "#49352b";
+  ctx.fillRect(-7, -2, 12, 4);
+
+  ctx.fillStyle = "#c49a53";
+  ctx.fillRect(-8, -3, 3, 6);
+
+  // 護手
+  ctx.fillStyle = "#aebdca";
+  ctx.fillRect(3, -7, 3, 14);
+
+  ctx.fillStyle = "#edf5ff";
+  ctx.fillRect(4, -6, 2, 12);
+
+  // 筆直的金屬劍身
+  ctx.fillStyle = "#899baa";
+  ctx.beginPath();
+  ctx.moveTo(6, -3);
+  ctx.lineTo(34, -2);
+  ctx.lineTo(39, 0);
+  ctx.lineTo(34, 2);
+  ctx.lineTo(6, 3);
+  ctx.closePath();
+  ctx.fill();
+
+  // 劍身中央金屬高光
+  ctx.fillStyle = "#f0f6ff";
+  ctx.beginPath();
+  ctx.moveTo(7, -1);
+  ctx.lineTo(35, -1);
+  ctx.lineTo(39, 0);
+  ctx.lineTo(7, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // 劍身另一側的暗面
+  ctx.strokeStyle = "#526578";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(7, 2);
+  ctx.lineTo(34, 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// 右手手甲覆蓋握柄，營造握劍效果
+function drawWarriorSwordHand(x, y, facing) {
+  const anchors = {
+    up:    { x: 11, y: -17 },
+    right: { x: 13, y: -9 },
+    down:  { x: -11, y: -9 },
+    left:  { x: -13, y: -9 }
+  };
+
+  const hand = anchors[facing] || anchors.down;
+
+  ctx.save();
+  ctx.translate(x + hand.x, y + hand.y);
+
+  ctx.fillStyle = "#7890a8";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 4, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#dce8f5";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawPlayer(x, y) {
   const data = currentClass || classData[selectedClass];
   const image = spriteImages[selectedClass];
@@ -227,17 +313,26 @@ function drawPlayer(x, y) {
     const frameSize = 128;
     const displaySize = 64;
 
+    // 面朝上時，先畫身後的劍
+    if (selectedClass === "warrior" && player.facing === "up") {
+      drawWarriorSword(x, y, player.facing);
+    }
+    // 繪製角色本體
     ctx.drawImage(
       image,
-      column * frameSize,
-      row * frameSize,
-      frameSize,
-      frameSize,
-      x - displaySize / 2,
-      y - displaySize * 0.75,
-      displaySize,
-      displaySize
+      column * frameSize, row * frameSize,
+      frameSize, frameSize,
+      x - displaySize / 2, y - displaySize * 0.75,
+      displaySize, displaySize
     );
+    // 其他方向的劍畫在角色前方
+    if (selectedClass === "warrior" && player.facing !== "up") {
+      drawWarriorSword(x, y, player.facing);
+    }
+    // 最後繪製右手手甲，覆蓋握柄
+    if (selectedClass === "warrior") {
+      drawWarriorSwordHand(x, y, player.facing);
+    }
 
     // 劍士手持長劍
     if (selectedClass === "warrior") {
