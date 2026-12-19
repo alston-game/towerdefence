@@ -239,6 +239,49 @@ function drawPlayer(x, y) {
       displaySize
     );
 
+    // 劍士手持長劍
+    if (selectedClass === "warrior") {
+      const swordDirections = {
+        up:    { x: -10, y: -2, angle: -Math.PI / 2 },
+        right: { x: 10, y: 8, angle: 0 },
+        down:  { x: 10, y: 2, angle: Math.PI / 2 },
+        left:  { x: -10, y: 8, angle: Math.PI }
+      };
+
+      const sword = swordDirections[player.facing];
+
+      ctx.save();
+      ctx.translate(x + sword.x, y + sword.y);
+      ctx.rotate(sword.angle);
+
+      // 劍柄
+      ctx.fillStyle = "#80552f";
+      ctx.fillRect(-4, -2, 9, 4);
+
+      // 劍格
+      ctx.fillStyle = "#d6b66d";
+      ctx.fillRect(3, -6, 3, 12);
+
+      // 劍身
+      ctx.fillStyle = "#dce8f5";
+      ctx.beginPath();
+      ctx.moveTo(6, -3);
+      ctx.lineTo(27, 0);
+      ctx.lineTo(6, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // 劍身高光
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(8, -1);
+      ctx.lineTo(24, 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
     return;
   }
 
