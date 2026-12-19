@@ -48,6 +48,50 @@ const classData = {
 let selectedClass = "warrior";
 let currentClass = null;
 
+// 角色動畫設定
+const animationConfig = {
+  idle: {
+    frames: 2,
+    speed: 3
+  },
+
+  walk: {
+    frames: 4,
+    speed: 8
+  }
+};
+
+// 四方向在 Sprite Sheet 中的列順序
+const directionRows = {
+  up: 0,
+  right: 1,
+  down: 2,
+  left: 3
+};
+
+// 各職業的動畫素材路徑
+const spriteSources = {
+  warrior: "assets/warrior-walk.png",
+  mage: "assets/mage-walk.png",
+  ranger: "assets/ranger-walk.png"
+};
+
+const spriteImages = {};
+
+Object.entries(spriteSources).forEach(([job, path]) => {
+  const image = new Image();
+
+  image.onload = () => {
+    spriteImages[job] = image;
+  };
+
+  image.onerror = () => {
+    console.log(job + " 動畫素材尚未安裝，使用程式繪製角色。");
+  };
+
+  image.src = path;
+});
+
 const gameMenu = document.getElementById("game-menu");
 
 canvas.style.touchAction = "none";
@@ -64,7 +108,14 @@ const player = {
   x: 1200,
   y: 900,
   speed: 210,
-  radius: 13
+  radius: 13,
+
+  moving: false,
+  facing: "down",
+
+  animation: "idle",
+  frame: 0,
+  frameTimer: 0
 };
 
 const camera = { x: 0, y: 0 };
@@ -161,6 +212,45 @@ function drawTree(x, y, size) {
 function drawPlayer(x, y) {
   const data = currentClass || classData[selectedClass];
 
+  const image = spriteImages[selectedClass];
+
+  // 正式 Sprite Sheet 播放
+  if (
+    image &&
+    image.complete &&
+    image.naturalWidth >= 512 &&
+    image.naturalHeight >= 512
+  ) {
+    const config = animationConfig[player.animation];
+
+    const column = player.frame % config.frames;
+    const row = directionRows[player.facing];
+
+    const frameSize = 128;
+    const displaySize = 64;
+
+    ctx.drawImage(
+      image,
+      column * frameSize,
+      row * frameSize,
+      frameSize,
+      frameSize,
+      x - displaySize / 2,
+      y - displaySize * 0.75,
+      displaySize,
+      displaySize
+    );
+
+    return;
+  }
+
+  // 尚未安裝正式素材時使用程式繪製
+  const bob = player.moving
+    ? Math.sin(Date.now() / 90) * 2
+    : Math.sin(Date.now() / 400) * 1;
+
+  y += bob;
+
   // 角色陰影
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
@@ -188,7 +278,6 @@ function drawPlayer(x, y) {
   ctx.lineWidth = 3;
 
   if (selectedClass === "warrior") {
-    // 長劍
     ctx.beginPath();
     ctx.moveTo(x + 9, y + 3);
     ctx.lineTo(x + 19, y - 13);
@@ -196,7 +285,6 @@ function drawPlayer(x, y) {
   }
 
   if (selectedClass === "mage") {
-    // 魔法杖
     ctx.beginPath();
     ctx.moveTo(x + 12, y + 12);
     ctx.lineTo(x + 12, y - 19);
@@ -209,7 +297,6 @@ function drawPlayer(x, y) {
   }
 
   if (selectedClass === "ranger") {
-    // 長弓
     ctx.beginPath();
     ctx.arc(x + 12, y, 12, -Math.PI / 2, Math.PI / 2);
     ctx.stroke();
@@ -327,6 +414,39 @@ function drawGame() {
   drawJoystick();
 }
 
+function updatePlayerAnimation(deltaTime, dx, dy) {
+  const isMoving = Math.hypot(dx, dy) > 0.05;
+
+  player.moving = isMoving;
+  player.animation = isMoving ? "walk" : "idle";
+
+  if (isMoving) {
+    // 判斷角色面向
+    if (Math.abs(dx) > Math.abs(dy)) {
+      player.facing = dx > 0 ? "right" : "left";
+    } else {
+      player.facing = dy > 0 ? "down" : "up";
+    }
+  }
+
+  const config = animationConfig[player.animation];
+
+  player.frameTimer += deltaTime;
+
+  const frameDuration = 1 / config.speed;
+
+  if (player.frameTimer >= frameDuration) {
+    player.frameTimer = 0;
+
+    player.frame =
+      (player.frame + 1) % config.frames;
+  }
+
+  if (!isMoving && player.frame >= config.frames) {
+    player.frame = 0;
+  }
+}
+
 function update(deltaTime) {
   let dx = 0;
   let dy = 0;
@@ -345,6 +465,8 @@ function update(deltaTime) {
     dx /= length;
     dy /= length;
   }
+
+  updatePlayerAnimation(deltaTime, dx, dy);
 
   player.x += dx * player.speed * deltaTime;
   player.y += dy * player.speed * deltaTime;
@@ -417,6 +539,11 @@ function startGame() {
   currentClass = { ...classData[selectedClass] };
 
   player.speed = currentClass.speed;
+  player.moving = false;
+  player.facing = "down";
+  player.animation = "idle";
+  player.frame = 0;
+  player.frameTimer = 0;
 
   // 從各職業資料初始化角色位置
   player.x = world.width / 2;
