@@ -21,13 +21,48 @@
         你的瀏覽器不支援 Canvas。
       </canvas>
     </section>
-
+    
     <section id="game-menu">
       <h2>踏入深淵世界</h2>
-      <p>迷霧森林正在等待你的探索。</p>
-      <button id="startButton" type="button">
-        開始冒險
-      </button>
+      <p>選擇你的職業，開始冒險。</p>
+
+      <div id="class-selection">
+        <button class="class-card selected" data-class="warrior" type="button">
+          <div class="class-icon warrior-icon">⚔</div>
+          <h3>劍士</h3>
+          <p>近戰戰鬥・堅強防禦</p>
+          <span>力量與勇氣的化身</span>
+        </button>
+
+        <button class="class-card" data-class="mage" type="button">
+          <div class="class-icon mage-icon">✦</div>
+          <h3>法師</h3>
+          <p>遠距魔法・強大爆發</p>
+          <span>掌握深淵的魔法力量</span>
+        </button>
+
+        <button class="class-card" data-class="ranger" type="button">
+          <div class="class-icon ranger-icon">➶</div>
+          <h3>遊俠</h3>
+          <p>遠程攻擊・靈活機動</p>
+          <span>森林中的致命獵手</span>
+        </button>
+      </div>
+
+      <div id="class-details">
+        <h3 id="class-name">劍士</h3>
+        <p id="class-description">擅長近距離戰鬥，擁有較高的生命與防禦能力。</p>
+        <div id="class-stats">
+          <span>生命 HP：150</span>
+          <span>魔力 MP：60</span>
+          <span>攻擊力：15</span>
+          <span>防禦力：12</span>
+          <span>移動速度：210</span>
+        </div>
+        <p id="class-weapon">初始武器：長劍</p>
+      </div>
+
+      <button id="startButton" type="button">確認職業並開始冒險</button>
     </section>
 
     <footer>
