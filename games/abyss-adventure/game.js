@@ -114,6 +114,10 @@ const player = {
   moving: false,
   facing: "down",
   combatState: false,
+  
+  combatTimer: 0,
+  attackCooldown: 0,
+  attackEffectTimer: 0,
 
   animation: "idle",
   frame: 0,
@@ -211,13 +215,65 @@ function drawTree(x, y, size) {
   ctx.fill();
 }
 
+function triggerBasicAttack() {
+  if (!gameStarted) return;
+  if (player.attackCooldown > 0) return;
+
+  // 進入戰鬥狀態
+  player.combatState = true;
+  player.combatTimer = 4;
+
+  // 攻擊冷卻
+  player.attackCooldown = 0.45;
+
+  // 揮劍特效
+  player.attackEffectTimer = 0.22;
+}
+
+function drawSwordSlashEffect(x, y) {
+  if (player.attackEffectTimer <= 0) return;
+
+  const directions = {
+    up: -Math.PI / 2,
+    right: 0,
+    down: Math.PI / 2,
+    left: Math.PI
+  };
+
+  const angle = directions[player.facing] ?? Math.PI / 2;
+
+  const progress = player.attackEffectTimer / 0.22;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  ctx.globalAlpha = Math.min(1, progress);
+
+  ctx.strokeStyle = "#dceeff";
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+
+  ctx.beginPath();
+  ctx.arc(0, -9, 31, -0.85, 0.85);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#8fc9ff";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.arc(0, -9, 25, -0.7, 0.7);
+  ctx.stroke();
+
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
 function drawPlayer(x, y) {
   const data = currentClass || classData[selectedClass];
   const isWarriorCombat = selectedClass === "warrior" && player.combatState;
 
-const image = isWarriorCombat
-  ? spriteImages.warriorCombat
-  : spriteImages[selectedClass];
+  const image = isWarriorCombat ? spriteImages.warriorCombat : spriteImages[selectedClass];
   
   // 正式角色 Sprite Sheet
   if (
@@ -254,7 +310,7 @@ const image = isWarriorCombat
       displayWidth,
       displayHeight
     );
-
+    drawSwordSlashEffect(x, y);
     return;
   }
 
@@ -535,6 +591,19 @@ function updatePlayerAnimation(deltaTime, dx, dy) {
 }
 
 function update(deltaTime) {
+  // 攻擊冷卻
+  player.attackCooldown = Math.max(0, player.attackCooldown - deltaTime);
+  // 揮劍特效計時
+  player.attackEffectTimer = Math.max(0, player.attackEffectTimer - deltaTime);
+  // 戰鬥狀態持續時間
+  if (player.combatTimer > 0) {
+    player.combatTimer = Math.max(0, player.combatTimer - deltaTime);
+  }
+  // 4 秒沒有再次攻擊，自動離開戰鬥
+  if (player.combatTimer <= 0) {
+    player.combatState = false;
+  }
+  
   let dx = 0;
   let dy = 0;
 
@@ -669,6 +738,9 @@ canvas.addEventListener("pointerdown", event => {
 
     canvas.setPointerCapture(event.pointerId);
     moveJoystick(pos);
+  } else {
+    // 點擊搖桿以外的畫面，發動普通攻擊
+    triggerBasicAttack();
   }
 });
 
@@ -720,13 +792,12 @@ canvas.addEventListener("lostpointercapture", () => {
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
-  if (
-    ["arrowup", "arrowdown", "arrowleft", "arrowright", " "]
-      .includes(key)
-  ) {
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
     event.preventDefault();
   }
-
+  if (key === " " || key === "j") {
+    triggerBasicAttack();
+  }
   keys[key] = true;
 });
 
