@@ -174,6 +174,7 @@ const enemyData = {
 };
 
 const enemies = [];
+const projectiles = [];// 遠距離攻擊投射物
 
 function gainExperience(amount) {
   player.exp += amount;
@@ -193,6 +194,28 @@ function gainExperience(amount) {
     player.hp = player.maxHP;
 
     currentClass.maxMP += 5;
+  }
+}
+
+// 統一處理敵人受到傷害
+function damageEnemy(enemy, damage, knockbackX = 0, knockbackY = 0) {
+  if (enemy.dead) return;
+
+  enemy.hp -= damage;
+  enemy.hitFlash = 0.12;
+
+  // 擊退
+  enemy.x += knockbackX;
+  enemy.y += knockbackY;
+
+  // 敵人死亡
+  if (enemy.hp <= 0) {
+    enemy.hp = 0;
+    enemy.dead = true;
+
+    player.killCount++;
+
+    gainExperience(enemyData[enemy.type].exp);
   }
 }
 
@@ -326,29 +349,28 @@ function drawTree(x, y, size) {
 
 function triggerBasicAttack() {
   if (!gameStarted) return;
+  if (player.isDead) return;
   if (player.attackCooldown > 0) return;
 
   // 進入戰鬥狀態
   player.combatState = true;
   player.combatTimer = 4;
-
   // 攻擊冷卻
   player.attackCooldown = 0.45;
-
-  // 揮劍特效
+  // 攻擊特效
   player.attackEffectTimer = 0.22;
-  
-  // 劍士普通攻擊傷害判定
+
+  const directions = {
+    up:    { x: 0, y: -1 },
+    down:  { x: 0, y: 1 },
+    left:  { x: -1, y: 0 },
+    right: { x: 1, y: 0 }
+  };
+
+  const dir = directions[player.facing] || directions.down;
+
+  // 劍士：近距離揮劍
   if (selectedClass === "warrior") {
-    const directions = {
-      up:    { x: 0, y: -1 },
-      down:  { x: 0, y: 1 },
-      left:  { x: -1, y: 0 },
-      right: { x: 1, y: 0 }
-    };
-
-    const dir = directions[player.facing];
-
     enemies.forEach(enemy => {
       if (enemy.dead) return;
 
@@ -358,28 +380,38 @@ function triggerBasicAttack() {
 
       const dot = dx * dir.x + dy * dir.y;
 
-      // 前方攻擊範圍
       if (
         distance <= 65 + enemy.radius &&
         dot > 0 &&
         dot / Math.max(distance, 1) > 0.35
       ) {
-        enemy.hp -= currentClass.attack;
-        enemy.hitFlash = 0.12;
-
-        // 擊退
-        const knockback = 18;
-        enemy.x += dir.x * knockback;
-        enemy.y += dir.y * knockback;
-
-        if (enemy.hp <= 0) {
-          enemy.hp = 0;
-          enemy.dead = true;
-
-          player.killCount++;
-          gainExperience(enemyData[enemy.type].exp);
-        }
+        damageEnemy(enemy, currentClass.attack, dir.x * 18, dir.y * 18);
       }
+    });
+    return;
+  }
+
+  // 法師：魔法彈
+  if (selectedClass === "mage") {
+    projectiles.push({
+      type: "magic",
+      x: player.x + dir.x * 22, y: player.y + dir.y * 22,
+      vx: dir.x * 420, vy: dir.y * 420,
+      radius: 9,
+      damage: currentClass.attack,
+      life: 1.5
+    });
+  }
+
+  // 遊俠：箭矢
+  if (selectedClass === "ranger") {
+    projectiles.push({
+      type: "arrow",
+      x: player.x + dir.x * 22, y: player.y + dir.y * 22,
+      vx: dir.x * 560, vy: dir.y * 560,
+      radius: 5,
+      damage: currentClass.attack,
+      life: 1.2
     });
   }
 }
@@ -454,6 +486,125 @@ function drawEnemy(enemy) {
   ctx.fillStyle = "#e75c61";
   ctx.fillRect(enemy.x - barWidth / 2, barY, barWidth * Math.max(0, enemy.hp / enemy.maxHP), 5);
   ctx.restore();
+}
+
+// 更新遠距離投射物
+function updateProjectiles(deltaTime) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const projectile = projectiles[i];
+
+    projectile.x += projectile.vx * deltaTime;
+    projectile.y += projectile.vy * deltaTime;
+
+    projectile.life -= deltaTime;
+
+    // 超出時間或地圖範圍
+    if (
+      projectile.life <= 0 ||
+      projectile.x < 0 ||
+      projectile.x > world.width ||
+      projectile.y < 0 ||
+      projectile.y > world.height
+    ) {
+      projectiles.splice(i, 1);
+      continue;
+    }
+    let hit = false;
+    // 碰撞判定
+    for (const enemy of enemies) {
+      if (enemy.dead) continue;
+
+      const dx = enemy.x - projectile.x;
+      const dy = enemy.y - projectile.y;
+
+      const distance = Math.hypot(dx, dy);
+
+      if (distance <= enemy.radius + projectile.radius) {
+        damageEnemy(enemy, projectile.damage);
+
+        hit = true;
+        break;
+      }
+    }
+    // 命中後移除投射物
+    if (hit) {
+      projectiles.splice(i, 1);
+    }
+  }
+}
+
+// 繪製遠距離投射物
+function drawProjectiles() {
+  projectiles.forEach(projectile => {
+    ctx.save();
+
+    if (projectile.type === "magic") {
+      // 魔法彈外圍光芒
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = "#bd75ff";
+      ctx.fillStyle = "#a95cff";
+      ctx.beginPath();
+      ctx.arc(
+        projectile.x,
+        projectile.y,
+        projectile.radius,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      // 魔法彈核心
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#f1d9ff";
+      ctx.beginPath();
+      ctx.arc(
+        projectile.x,
+        projectile.y,
+        3.5,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+
+    if (projectile.type === "arrow") {
+      // 箭矢依飛行方向旋轉
+      const angle = Math.atan2(
+        projectile.vy,
+        projectile.vx
+      );
+      ctx.translate(projectile.x, projectile.y);
+      ctx.rotate(angle);
+
+      // 箭桿
+      ctx.strokeStyle = "#d8b77c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(12, 0);
+      ctx.stroke();
+
+      // 箭頭
+      ctx.fillStyle = "#e5e7eb";
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(6, -4);
+      ctx.lineTo(6, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // 箭尾
+      ctx.strokeStyle = "#f1e2c9";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-10, -4);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-10, 4);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  });
 }
 
 function updateEnemies(deltaTime) {
@@ -765,6 +916,9 @@ function drawGame() {
   enemies.forEach(enemy => {
     drawEnemy(enemy);
   });
+
+  // 遠距離投射物
+  drawProjectiles();
   
   // 玩家
   drawPlayer(player.x, player.y);
@@ -807,17 +961,24 @@ function drawGame() {
 
   ctx.fillText(`Lv.${player.level}`, 15, 58);
 
+  // 經驗值數值
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "12px Arial";
+  ctx.textAlign = "left";
+  ctx.fillText(`EXP ${player.exp} / ${player.nextExp}`, 15, 84);
+
   // 經驗值背景
   ctx.fillStyle = "#241b24";
-  ctx.fillRect(15, 65, 160, 8);
+  ctx.fillRect(15, 90, 160, 8);
 
   // 經驗值進度
   ctx.fillStyle = "#b58aff";
-  ctx.fillRect(15, 65, 160 * (player.exp / player.nextExp), 8);
+  const expPercent = Math.max(0, Math.min(1, player.exp / player.nextExp));
+  ctx.fillRect(15, 90, 160 * expPercent, 8);
 
   // 擊殺數
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(`擊殺：${player.killCount}`, 15, 91);
+  ctx.fillText(`擊殺：${player.killCount}`, 15, 116);
   
   if (player.isDead) {
     ctx.fillStyle = "rgba(0,0,0,0.65)";
@@ -935,7 +1096,8 @@ function update(deltaTime) {
     player.radius,
     Math.min(world.height - player.radius, player.y)
   );
-  
+
+  updateProjectiles(deltaTime);
   updateEnemies(deltaTime);
 }
 
