@@ -113,7 +113,7 @@ const player = {
 
   moving: false,
   facing: "down",
-  combatState: true,
+  combatState: false,
 
   animation: "idle",
   frame: 0,
