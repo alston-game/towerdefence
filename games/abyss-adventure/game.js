@@ -802,7 +802,11 @@ function releaseJoystick(event) {
 
 canvas.addEventListener("pointerup", releaseJoystick);
 canvas.addEventListener("pointercancel", releaseJoystick);
-canvas.addEventListener("lostpointercapture", () => {
+canvas.addEventListener("lostpointercapture", event => {
+  // 只有左手搖桿自己的觸控失去控制權時，才重設搖桿
+  if (event.pointerId !== joystick.pointerId) {
+    return;
+  }
   joystick.active = false;
   joystick.pointerId = null;
   joystick.dx = 0;
