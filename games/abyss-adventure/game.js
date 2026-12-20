@@ -106,24 +106,26 @@ const world = {
 };
 
 const player = {
-  x: 1200,
-  y: 900,
-  hp: 150,
-  maxHP: 150,
-  speed: 210,
-  radius: 13,
+  x: 1200, y: 900,
+  hp: 150, maxHP: 150,
+  
+  level: 1, exp: 0, nextExp: 100,
+  killCount: 0,
+
+  isDead: false, deathTimer: 0,
+  invincibleTimer: 0,
+  
+  speed: 210, radius: 13,
 
   moving: false,
   facing: "down",
   combatState: false,
   
   combatTimer: 0,
-  attackCooldown: 0,
-  attackEffectTimer: 0,
+  attackCooldown: 0, attackEffectTimer: 0,
 
   animation: "idle",
-  frame: 0,
-  frameTimer: 0
+  frame: 0, frameTimer: 0
 };
 
 const camera = { x: 0, y: 0 };
@@ -148,7 +150,8 @@ const enemyData = {
     attack: 5,
     speed: 65,
     radius: 13,
-    color: "#83a94c"
+    color: "#83a94c",
+    exp: 15
   },
   wolf: {
     name: "深淵狼",
@@ -156,7 +159,8 @@ const enemyData = {
     attack: 9,
     speed: 115,
     radius: 15,
-    color: "#765d91"
+    color: "#765d91",
+    exp: 25
   },
   goblin: {
     name: "腐化哥布林",
@@ -164,11 +168,55 @@ const enemyData = {
     attack: 12,
     speed: 80,
     radius: 16,
-    color: "#a16b50"
+    color: "#a16b50",
+    exp: 35
   }
 };
 
 const enemies = [];
+
+function gainExperience(amount) {
+  player.exp += amount;
+
+  while (player.exp >= player.nextExp) {
+    player.exp -= player.nextExp;
+    player.level++;
+
+    player.nextExp = Math.floor(player.nextExp * 1.35);
+
+    // 升級時提高基本屬性
+    currentClass.maxHP += 15;
+    currentClass.attack += 2;
+    currentClass.defense += 1;
+
+    player.maxHP = currentClass.maxHP;
+    player.hp = player.maxHP;
+
+    currentClass.maxMP += 5;
+  }
+}
+
+function respawnPlayer() {
+  player.x = world.width / 2;
+  player.y = world.height / 2;
+
+  player.hp = player.maxHP;
+  player.isDead = false;
+  player.deathTimer = 0;
+
+  player.invincibleTimer = 3;
+
+  player.combatState = false;
+  player.combatTimer = 0;
+
+  player.moving = false;
+  player.facing = "down";
+
+  joystick.active = false;
+  joystick.pointerId = null;
+  joystick.dx = 0;
+  joystick.dy = 0;
+}
 
 function spawnEnemy(type, x, y) {
   const data = enemyData[type];
@@ -327,6 +375,9 @@ function triggerBasicAttack() {
         if (enemy.hp <= 0) {
           enemy.hp = 0;
           enemy.dead = true;
+
+          player.killCount++;
+          gainExperience(enemyData[enemy.type].exp);
         }
       }
     });
@@ -406,6 +457,7 @@ function drawEnemy(enemy) {
 }
 
 function updateEnemies(deltaTime) {
+  if (player.isDead) return;
   enemies.forEach(enemy => {
     if (enemy.dead) return;
 
@@ -426,7 +478,19 @@ function updateEnemies(deltaTime) {
       enemy.x += dx / distance * data.speed * deltaTime;
       enemy.y += dy / distance * data.speed * deltaTime;
     } else if (enemy.attackTimer <= 0) {
-      player.hp = Math.max(0, player.hp - data.attack);
+      if (player.invincibleTimer <= 0) {
+        player.hp = Math.max(0, player.hp - data.attack);
+
+        if (player.hp <= 0) {
+          player.isDead = true;
+          player.deathTimer = 3;
+
+          joystick.active = false;
+          joystick.pointerId = null;
+          joystick.dx = 0;
+          joystick.dy = 0;
+        }
+      }
 
       enemy.attackTimer = 1.2;
     }
@@ -736,6 +800,41 @@ function drawGame() {
   ctx.font = "12px Arial";
   ctx.fillText(`HP ${player.hp}/${player.maxHP}`, 15, 45);
 
+  // 等級
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "13px Arial";
+
+  ctx.fillText(`Lv.${player.level}`, 15, 58);
+
+  // 經驗值背景
+  ctx.fillStyle = "#241b24";
+  ctx.fillRect(15, 65, 160, 8);
+
+  // 經驗值進度
+  ctx.fillStyle = "#b58aff";
+  ctx.fillRect(15, 65, 160 * (player.exp / player.nextExp), 8);
+
+  // 擊殺數
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(`擊殺：${player.killCount}`, 15, 91);
+  
+  if (player.isDead) {
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f0d5d5";
+    ctx.font = "bold 28px Arial";
+
+    ctx.fillText("角色倒下了", width / 2, height / 2 - 10);
+
+    ctx.font = "15px Arial";
+    ctx.fillStyle = "#ffffff";
+
+    ctx.fillText(`將於 ${Math.max(0, player.deathTimer).toFixed(1)} 秒後復活`, width / 2, height / 2 + 25);
+  }
+  
   drawJoystick();
 }
 
@@ -782,6 +881,15 @@ function updatePlayerAnimation(deltaTime, dx, dy) {
 }
 
 function update(deltaTime) {
+  // 死亡期間暫停玩家操作
+  if (player.isDead) {
+    player.deathTimer -= deltaTime;
+    if (player.deathTimer <= 0) respawnPlayer();
+    return;
+  }
+  // 無敵時間
+  player.invincibleTimer = Math.max(0, player.invincibleTimer - deltaTime);
+  
   // 攻擊冷卻
   player.attackCooldown = Math.max(0, player.attackCooldown - deltaTime);
   // 揮劍特效計時
