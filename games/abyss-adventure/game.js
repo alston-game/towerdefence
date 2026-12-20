@@ -108,6 +108,7 @@ const world = {
 const player = {
   x: 1200, y: 900,
   hp: 150, maxHP: 150,
+  mp: 60, maxMP: 60,
   
   level: 1, exp: 0, nextExp: 100,
   killCount: 0,
@@ -194,6 +195,9 @@ function gainExperience(amount) {
     player.hp = player.maxHP;
 
     currentClass.maxMP += 5;
+
+    player.maxMP = currentClass.maxMP;
+    player.mp = Math.min(player.mp + 5, player.maxMP);
   }
 }
 
@@ -354,7 +358,7 @@ function triggerBasicAttack() {
 
   // 進入戰鬥狀態
   player.combatState = true;
-  player.combatTimer = 4;
+  player.combatTimer = 5;
   // 攻擊冷卻
   player.attackCooldown = 0.45;
   // 攻擊特效
@@ -629,6 +633,8 @@ function updateEnemies(deltaTime) {
       enemy.x += dx / distance * data.speed * deltaTime;
       enemy.y += dy / distance * data.speed * deltaTime;
     } else if (enemy.attackTimer <= 0) {
+      player.combatState = true;
+      player.combatTimer = 5;
       if (player.invincibleTimer <= 0) {
         player.hp = Math.max(0, player.hp - data.attack);
 
@@ -939,46 +945,55 @@ function drawGame() {
   ctx.textAlign = "right";
   ctx.fillText("探索迷霧森林", width - 15, 25);
   
-  // 玩家生命值
+  // ========================
+  // 玩家狀態 HUD
+  // ========================
+
+  // HP 數字：放在血條上方
   ctx.textAlign = "left";
-  ctx.fillStyle = "#241b24";
-  ctx.fillRect(15, 15, 160, 14);
-
-  ctx.fillStyle = "#d84e59";
-  ctx.fillRect(15, 15, 160 * (player.hp / player.maxHP), 14);
-
-  ctx.strokeStyle = "#e5d6c5";
-  ctx.strokeRect(15, 15, 160, 14);
-
   ctx.fillStyle = "#ffffff";
   ctx.font = "12px Arial";
-  ctx.fillText(`HP ${player.hp}/${player.maxHP}`, 15, 45);
+  ctx.fillText(`HP ${player.hp}/${player.maxHP}`, 15, 12);
+
+  // HP 血條
+  ctx.fillStyle = "#241b24";
+  ctx.fillRect(15, 17, 160, 10);
+  ctx.fillStyle = "#d84e59";
+  ctx.fillRect(15, 17, 160 * (player.hp / player.maxHP), 10);
+  ctx.strokeStyle = "#e5d6c5";
+  ctx.strokeRect(15, 17, 160, 10);
+  
+  // MP 數字
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(`MP ${Math.floor(player.mp)}/${player.maxMP}`, 15, 44);
+
+  // MP 血條
+  ctx.fillStyle = "#241b24";
+  ctx.fillRect(15, 49, 160, 8);
+  ctx.fillStyle = "#4b9ee8";
+  ctx.fillRect(15 49, 160 * (player.mp / player.maxMP), 8);
 
   // 等級
-  ctx.textAlign = "left";
   ctx.fillStyle = "#ffffff";
   ctx.font = "13px Arial";
+  ctx.fillText(`Lv.${player.level}`, 15, 76);
 
-  ctx.fillText(`Lv.${player.level}`, 15, 58);
-
-  // 經驗值數值
-  ctx.fillStyle = "#ffffff";
+  // 經驗值數字
   ctx.font = "12px Arial";
-  ctx.textAlign = "left";
-  ctx.fillText(`EXP ${player.exp} / ${player.nextExp}`, 15, 84);
+  ctx.fillText(`EXP ${player.exp} / ${player.nextExp}`, 15, 94);
 
   // 經驗值背景
   ctx.fillStyle = "#241b24";
-  ctx.fillRect(15, 90, 160, 8);
+  ctx.fillRect(15, 100, 160, 8);
 
   // 經驗值進度
   ctx.fillStyle = "#b58aff";
   const expPercent = Math.max(0, Math.min(1, player.exp / player.nextExp));
-  ctx.fillRect(15, 90, 160 * expPercent, 8);
+  ctx.fillRect(15, 100, 160 * expPercent, 8);
 
   // 擊殺數
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(`擊殺：${player.killCount}`, 15, 116);
+  ctx.fillText(`擊殺：${player.killCount}`, 15, 124);
   
   if (player.isDead) {
     ctx.fillStyle = "rgba(0,0,0,0.65)";
@@ -1063,6 +1078,14 @@ function update(deltaTime) {
   if (player.combatTimer <= 0) {
     player.combatState = false;
   }
+  
+  // ========================
+  // MP 自動恢復系統
+  // ========================
+  // 戰鬥中恢復較慢
+  const mpRegenRate = player.combatState ? 2.5 : 8;
+  // 自動恢復 MP
+  player.mp = Math.min(player.maxMP, player.mp + mpRegenRate * deltaTime);
   
   let dx = 0;
   let dy = 0;
@@ -1159,6 +1182,8 @@ function startGame() {
   
   player.maxHP = currentClass.maxHP;
   player.hp = player.maxHP;
+  player.maxMP = currentClass.maxMP;
+  player.mp = player.maxMP;
 
   spawnForestEnemies();
 
