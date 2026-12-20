@@ -108,6 +108,8 @@ const world = {
 const player = {
   x: 1200,
   y: 900,
+  hp: 150,
+  maxHP: 150,
   speed: 210,
   radius: 13,
 
@@ -138,6 +140,65 @@ const joystick = {
   knobY: 0,
   radius: 48
 };
+
+const enemyData = {
+  slime: {
+    name: "腐化史萊姆",
+    maxHP: 40,
+    attack: 5,
+    speed: 65,
+    radius: 13,
+    color: "#83a94c"
+  },
+  wolf: {
+    name: "深淵狼",
+    maxHP: 70,
+    attack: 9,
+    speed: 115,
+    radius: 15,
+    color: "#765d91"
+  },
+  goblin: {
+    name: "腐化哥布林",
+    maxHP: 110,
+    attack: 12,
+    speed: 80,
+    radius: 16,
+    color: "#a16b50"
+  }
+};
+
+const enemies = [];
+
+function spawnEnemy(type, x, y) {
+  const data = enemyData[type];
+
+  enemies.push({
+    type,
+    x,
+    y,
+    hp: data.maxHP,
+    maxHP: data.maxHP,
+    radius: data.radius,
+    attackTimer: 0,
+    hitFlash: 0,
+    dead: false
+  });
+}
+
+function spawnForestEnemies() {
+  enemies.length = 0;
+
+  spawnEnemy("slime", 1050, 720);
+  spawnEnemy("slime", 1380, 650);
+  spawnEnemy("slime", 950, 1100);
+
+  spawnEnemy("wolf", 1450, 950);
+  spawnEnemy("wolf", 1650, 1150);
+
+  spawnEnemy("goblin", 800, 1300);
+  spawnEnemy("goblin", 1550, 550);
+}
 
 const trees = [];
 
@@ -228,6 +289,48 @@ function triggerBasicAttack() {
 
   // 揮劍特效
   player.attackEffectTimer = 0.22;
+  
+  // 劍士普通攻擊傷害判定
+  if (selectedClass === "warrior") {
+    const directions = {
+      up:    { x: 0, y: -1 },
+      down:  { x: 0, y: 1 },
+      left:  { x: -1, y: 0 },
+      right: { x: 1, y: 0 }
+    };
+
+    const dir = directions[player.facing];
+
+    enemies.forEach(enemy => {
+      if (enemy.dead) return;
+
+      const dx = enemy.x - player.x;
+      const dy = enemy.y - player.y;
+      const distance = Math.hypot(dx, dy);
+
+      const dot = dx * dir.x + dy * dir.y;
+
+      // 前方攻擊範圍
+      if (
+        distance <= 65 + enemy.radius &&
+        dot > 0 &&
+        dot / Math.max(distance, 1) > 0.35
+      ) {
+        enemy.hp -= currentClass.attack;
+        enemy.hitFlash = 0.12;
+
+        // 擊退
+        const knockback = 18;
+        enemy.x += dir.x * knockback;
+        enemy.y += dir.y * knockback;
+
+        if (enemy.hp <= 0) {
+          enemy.hp = 0;
+          enemy.dead = true;
+        }
+      }
+    });
+  }
 }
 
 function drawSwordSlashEffect(x, y) {
@@ -267,6 +370,74 @@ function drawSwordSlashEffect(x, y) {
 
   ctx.restore();
   ctx.globalAlpha = 1;
+}
+
+function drawEnemy(enemy) {
+  if (enemy.dead) return;
+  const data = enemyData[enemy.type];
+  ctx.save();
+
+  // 受擊閃白
+  ctx.fillStyle = enemy.hitFlash > 0 ? "#ffffff" : data.color;
+
+  // 敵人身體
+  ctx.beginPath();
+  ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 眼睛
+  ctx.fillStyle = "#251c29";
+  ctx.beginPath();
+  ctx.arc(enemy.x - 5, enemy.y - 3, 2, 0, Math.PI * 2);
+  ctx.arc(enemy.x + 5, enemy.y - 3, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 生命值背景
+  const barWidth = 34;
+  const barY = enemy.y - enemy.radius - 10;
+
+  ctx.fillStyle = "#261c25";
+  ctx.fillRect(enemy.x - barWidth / 2, barY, barWidth, 5);
+
+  // 生命值
+  ctx.fillStyle = "#e75c61";
+  ctx.fillRect(enemy.x - barWidth / 2, barY, barWidth * Math.max(0, enemy.hp / enemy.maxHP), 5);
+  ctx.restore();
+}
+
+function updateEnemies(deltaTime) {
+  enemies.forEach(enemy => {
+    if (enemy.dead) return;
+
+    const data = enemyData[enemy.type];
+
+    enemy.hitFlash = Math.max(0, enemy.hitFlash - deltaTime);
+
+    enemy.attackTimer = Math.max(0, enemy.attackTimer - deltaTime);
+
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
+    const distance = Math.hypot(dx, dy);
+
+    const attackRange = player.radius + enemy.radius + 8;
+
+    // 接近玩家後停止追蹤並攻擊
+    if (distance > attackRange && distance > 0) {
+      enemy.x += dx / distance * data.speed * deltaTime;
+      enemy.y += dy / distance * data.speed * deltaTime;
+    } else if (enemy.attackTimer <= 0) {
+      player.hp = Math.max(0, player.hp - data.attack);
+
+      enemy.attackTimer = 1.2;
+    }
+  });
+
+  // 移除已死亡敵人
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    if (enemies[i].dead) {
+      enemies.splice(i, 1);
+    }
+  }
 }
 
 function drawPlayer(x, y) {
@@ -526,6 +697,11 @@ function drawGame() {
     drawTree(tree.x, tree.y, tree.size);
   });
 
+  // 敵人
+  enemies.forEach(enemy => {
+    drawEnemy(enemy);
+  });
+  
   // 玩家
   drawPlayer(player.x, player.y);
 
@@ -544,6 +720,21 @@ function drawGame() {
   ctx.font = "12px Arial";
   ctx.textAlign = "right";
   ctx.fillText("探索迷霧森林", width - 15, 25);
+  
+  // 玩家生命值
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#241b24";
+  ctx.fillRect(15, 15, 160, 14);
+
+  ctx.fillStyle = "#d84e59";
+  ctx.fillRect(15, 15, 160 * (player.hp / player.maxHP), 14);
+
+  ctx.strokeStyle = "#e5d6c5";
+  ctx.strokeRect(15, 15, 160, 14);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "12px Arial";
+  ctx.fillText(`HP ${player.hp}/${player.maxHP}`, 15, 45);
 
   drawJoystick();
 }
@@ -636,6 +827,8 @@ function update(deltaTime) {
     player.radius,
     Math.min(world.height - player.radius, player.y)
   );
+  
+  updateEnemies(deltaTime);
 }
 
 function gameLoop(timestamp) {
@@ -693,6 +886,11 @@ function startGame() {
   if (gameStarted) return;
 
   currentClass = { ...classData[selectedClass] };
+  
+  player.maxHP = currentClass.maxHP;
+  player.hp = player.maxHP;
+
+  spawnForestEnemies();
 
   player.speed = currentClass.speed;
   player.moving = false;
