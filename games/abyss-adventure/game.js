@@ -723,7 +723,9 @@ function getPointerPosition(event) {
 }
 
 canvas.addEventListener("pointerdown", event => {
-  if (!gameStarted || joystick.active) return;
+  if (!gameStarted) return;
+
+  event.preventDefault();
 
   const pos = getPointerPosition(event);
 
@@ -732,14 +734,32 @@ canvas.addEventListener("pointerdown", event => {
     pos.y - joystick.baseY
   );
 
-  if (distance <= joystick.radius + 25) {
+  // 左手：啟動移動搖桿
+  if (
+    !joystick.active &&
+    distance <= joystick.radius + 25
+  ) {
     joystick.active = true;
     joystick.pointerId = event.pointerId;
 
     canvas.setPointerCapture(event.pointerId);
     moveJoystick(pos);
-  } else {
-    // 點擊搖桿以外的畫面，發動普通攻擊
+
+    return;
+  }
+
+  // 右手：即使左手正在移動，也能發動攻擊
+  if (
+    joystick.active &&
+    event.pointerId !== joystick.pointerId &&
+    distance > joystick.radius + 25
+  ) {
+    triggerBasicAttack();
+    return;
+  }
+
+  // 沒有使用搖桿時，點擊其他位置也能攻擊
+  if (!joystick.active) {
     triggerBasicAttack();
   }
 });
