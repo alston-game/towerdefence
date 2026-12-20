@@ -628,6 +628,7 @@ function startGame() {
   player.speed = currentClass.speed;
   player.moving = false;
   player.facing = "down";
+  player.combatState = false;
   player.animation = "idle";
   player.frame = 0;
   player.frameTimer = 0;
