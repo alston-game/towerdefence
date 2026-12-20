@@ -971,7 +971,7 @@ function drawGame() {
   ctx.fillStyle = "#241b24";
   ctx.fillRect(15, 49, 160, 8);
   ctx.fillStyle = "#4b9ee8";
-  ctx.fillRect(15 49, 160 * (player.mp / player.maxMP), 8);
+  ctx.fillRect(15, 49, 160 * (player.mp / player.maxMP), 8);
 
   // 等級
   ctx.fillStyle = "#ffffff";
