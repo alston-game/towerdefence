@@ -72,6 +72,7 @@ const directionRows = {
 // 各職業的動畫素材路徑
 const spriteSources = {
   warrior: "assets/warrior-walk.png",
+  warriorCombat: "assets/warrior-combat.png",
   mage: "assets/mage-walk.png",
   ranger: "assets/ranger-walk.png"
 };
@@ -112,6 +113,7 @@ const player = {
 
   moving: false,
   facing: "down",
+  combatState: true,
 
   animation: "idle",
   frame: 0,
@@ -211,29 +213,48 @@ function drawTree(x, y, size) {
 
 function drawPlayer(x, y) {
   const data = currentClass || classData[selectedClass];
-  const image = spriteImages[selectedClass];
+  const isWarriorCombat = selectedClass === "warrior" && player.combatState;
 
-  // 正式 Sprite Sheet 播放
+const image = isWarriorCombat
+  ? spriteImages.warriorCombat
+  : spriteImages[selectedClass];
+  
+  // 正式角色 Sprite Sheet
   if (
     image &&
     image.complete &&
-    image.naturalWidth >= 512 &&
-    image.naturalHeight >= 512
+    image.naturalWidth > 0 &&
+    image.naturalHeight > 0
   ) {
     const config = animationConfig[player.animation];
     const column = player.frame % config.frames;
     const row = directionRows[player.facing];
 
-    const frameSize = 128;
-    const displaySize = 64;
+    // 戰鬥素材與一般素材的格子尺寸不同
+    const frameWidth = isWarriorCombat
+      ? image.naturalWidth / 4
+      : 128;
+
+    const frameHeight = isWarriorCombat
+      ? image.naturalHeight / 4
+      : 128;
+
+    // 戰鬥素材保持 3:2 比例，不拉伸
+    const displayWidth = isWarriorCombat ? 96 : 64;
+    const displayHeight = isWarriorCombat ? 64 : 64;
 
     ctx.drawImage(
       image,
-      column * frameSize, row * frameSize,
-      frameSize, frameSize,
-      x - displaySize / 2, y - displaySize * 0.75,
-      displaySize, displaySize
+      column * frameWidth,
+      row * frameHeight,
+      frameWidth,
+      frameHeight,
+      x - displayWidth / 2,
+      y - displayHeight * 0.75,
+      displayWidth,
+      displayHeight
     );
+
     return;
   }
 
